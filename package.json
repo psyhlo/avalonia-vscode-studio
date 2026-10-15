@@ -2,7 +2,7 @@
   "name": "avalonia-studio",
   "displayName": "Avalonia Studio",
   "description": "Avalonia UI tooling for VS Code: live AXAML previewer, IntelliSense, scaffolding, MVVM refactorings and an end-to-end localization (i18n) suite.",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "publisher": "avalonia-studio",
   "license": "MIT",
   "engines": {
@@ -635,6 +635,11 @@
             "default": "dotnet",
             "scope": "machine-overridable",
             "markdownDescription": "Path to the `dotnet` executable. Defaults to the one found on `PATH`."
+          },
+          "avalonia.build.stopCompilerServerOnExit": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "When VS Code closes, stop the C# compiler server (`VBCSCompiler`) if Avalonia Studio built anything in the session. It is kept running while VS Code is open because it makes preview rebuilds about twice as fast. MSBuild worker nodes are never kept alive by Avalonia Studio builds."
           },
           "avalonia.fileNesting.mode": {
             "type": "string",

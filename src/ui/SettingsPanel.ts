@@ -21,7 +21,7 @@ const LAYOUT: readonly { id: SettingsTabId; title: string; icon: string; section
     sections: [
       { title: 'Building', keys: ['preview.autoBuildOnSave', 'preview.buildBeforePreview', 'preview.wireframeFallback'] },
       { title: 'Appearance', keys: ['preview.themeFamily', 'preview.defaultTheme', 'preview.defaultCulture', 'preview.defaultDevice', 'preview.globalResources'] },
-      { title: 'Host', keys: ['preview.autoOpen', 'preview.transportPort', 'preview.designerHostPath', 'dotnet.path'] },
+      { title: 'Host', keys: ['preview.autoOpen', 'preview.transportPort', 'preview.designerHostPath', 'dotnet.path', 'build.stopCompilerServerOnExit'] },
     ],
   },
   {

@@ -263,7 +263,7 @@ export function evaluateProject(projectName: string, project: MsBuildDocument, i
     project.projectReferences.some((include) => /(^|[\\/])avalonia(\.[\w.]+)?\.csproj$/i.test(include.trim()));
   const isExecutable =
     (outputType !== undefined && /^(win)?exe$/i.test(outputType)) ||
-    targetFrameworks.some((tfm) => /-(android|ios|browser|maccatalyst|tvos)/i.test(tfm)) ||
+    // Android/iOS heads declare OutputType Exe; a mobile TFM alone also matches multi-targeted libraries.
     (sdk?.toLowerCase().includes('webassembly') ?? false);
 
   const avaloniaVersion = ['avalonia', 'avalonia.desktop', 'avalonia.browser', 'avalonia.android', 'avalonia.ios']

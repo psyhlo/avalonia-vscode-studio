@@ -22,6 +22,8 @@ import { SettingsPanel } from './ui/SettingsPanel';
 import type { SettingsTabId } from './ui/settingsProtocol';
 import { StatusBarManager } from './ui/StatusBarManager';
 import { LocalizationTreeProvider, ProjectsTreeProvider } from './ui/trees';
+import { stopCompilerServer } from './util/buildServers';
+import { config } from './util/config';
 import { DotnetCli } from './util/dotnet';
 import { Logger } from './util/logger';
 import { ProcessCancelledError } from './util/process';
@@ -73,8 +75,9 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
   const analyzer = new AxamlAnalyzer(schema, index, projects, localization);
   const registry = new CustomControlRegistry(projects, index, analyzer, logger);
   const extraction = new ExtractionService(localization, logger, registry);
-  const preview = new PreviewManager(context, new PreviewTargetResolver(projects, startup, dotnet), dotnet, localization, registry, logger);
-  context.subscriptions.push(index, registry, preview);
+  const resolver = new PreviewTargetResolver(projects, startup, dotnet);
+  const preview = new PreviewManager(context, resolver, dotnet, localization, registry, logger);
+  context.subscriptions.push(index, registry, resolver, preview);
   logger.info(`Loaded Avalonia ${schema.version} schema (${Object.keys(schema.data.types).length} types).`);
 
   const services: AvaloniaServices = { context, logger, projects, dotnet, startup, localization, extraction, preview, registry };
@@ -251,5 +254,8 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
 }
 
 export function deactivate(): void {
-  // All resources are disposed through context.subscriptions.
+  // Everything else is disposed through context.subscriptions (the designer process is killed there).
+  if (config.section().get<boolean>('build.stopCompilerServerOnExit', true)) {
+    stopCompilerServer(config.dotnetPath());
+  }
 }

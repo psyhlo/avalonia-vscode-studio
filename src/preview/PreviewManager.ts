@@ -418,12 +418,19 @@ export class PreviewManager implements vscode.Disposable {
     await previous?.disposeAndWait();
     const copied = await shadowCopy(outputDir, shadowDir);
     this.logger.trace(`Preview shadow copy: ${copied} file(s) updated in ${shadowDir}`);
+    if (!(await fs.stat(path.join(shadowDir, 'Avalonia.Base.dll')).catch(() => undefined))) {
+      // Not fatal: the designer can still resolve Avalonia from the NuGet folders below.
+      this.logger.warn(
+        `Avalonia.Base.dll is not in the build output of ${target.host.name} (${outputDir}); resolving Avalonia from NuGet folders: ${target.packageFolders.join(', ') || 'none found'}.`,
+      );
+    }
     const session = new DesignerSession({
       dotnetPath: config.dotnetPath(),
       hostAppPath: target.hostAppPath,
       runtimeConfigPath: remap(target.runtimeConfigPath, outputDir, shadowDir),
       depsFilePath: remap(target.depsFilePath, outputDir, shadowDir),
       targetPath: remap(target.targetPath, outputDir, shadowDir),
+      probingPaths: target.packageFolders,
       cwd: shadowDir,
       dpi: 96 * this.devicePixelRatio,
       port: config.section().get<number>('preview.transportPort', 0) || undefined,

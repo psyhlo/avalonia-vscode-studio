@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 delete process.env.ELECTRON_RUN_AS_NODE;
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-// AVALONIA_IT_SUITE=catalog runs `catalog.ts` in place against AVALONIA_IT_WORKSPACE (an external solution).
+// AVALONIA_IT_SUITE=catalog|hosts runs `catalog.ts`/`hosts.ts` in place against AVALONIA_IT_WORKSPACE (an external solution).
 const suite = process.env.AVALONIA_IT_SUITE ?? 'index';
 const external = process.env.AVALONIA_IT_WORKSPACE;
 const workspace = external ?? mkdtempSync(join(tmpdir(), 'avalonia-studio-it-'));

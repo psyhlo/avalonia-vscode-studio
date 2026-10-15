@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import type { CancellationToken } from 'vscode';
+import { buildEnvironment } from './buildServers';
 
 export interface ProcessResult {
   readonly exitCode: number;
@@ -52,6 +53,7 @@ export function runProcess(command: string, args: readonly string[], options: Ru
         DOTNET_CLI_TELEMETRY_OPTOUT: process.env.DOTNET_CLI_TELEMETRY_OPTOUT ?? '1',
         DOTNET_NOLOGO: '1',
         DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1',
+        ...buildEnvironment(),
         ...options.env,
       },
       shell: false,

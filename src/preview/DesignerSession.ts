@@ -26,6 +26,11 @@ export interface DesignerLaunchOptions {
   readonly runtimeConfigPath: string;
   readonly depsFilePath: string;
   readonly targetPath: string;
+  /**
+   * NuGet package folders passed as `--additionalprobingpath`, so package assemblies that are not
+   * copied next to the output (libraries, CopyLocalLockFileAssemblies=false) still resolve.
+   */
+  readonly probingPaths?: readonly string[];
   readonly cwd?: string;
   readonly startTimeoutMs?: number;
   /** Render DPI; 96 × devicePixelRatio gives crisp frames on high-DPI screens. */
@@ -39,7 +44,8 @@ export interface DesignerSessionEvents {
   result: [XamlResult];
   resize: [{ width: number; height: number }];
   log: [string];
-  exit: [{ code: number | null; output: string }];
+  /** `code` is the exit code, or the signal name when the process was killed. */
+  exit: [{ code: number | string | null; output: string }];
 }
 
 /** Lifecycle: `start()` → `update()` (any number of times) → `dispose()`. Emits typed events. */
@@ -147,6 +153,7 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
           this.options.runtimeConfigPath,
           '--depsfile',
           this.options.depsFilePath,
+          ...(this.options.probingPaths ?? []).flatMap((dir) => ['--additionalprobingpath', dir]),
           this.options.hostAppPath,
           '--transport',
           `tcp-bson://127.0.0.1:${address.port}/`,
@@ -172,9 +179,11 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
         child.stdout?.on('data', capture);
         child.stderr?.on('data', capture);
         child.on('error', (error) => fail(error));
-        child.on('exit', (code) => {
+        child.on('exit', (exitCode, signal) => {
+          // On Linux/macOS an unhandled .NET exception aborts the process (SIGABRT) and there is no exit code.
+          const code = exitCode ?? signal;
           if (!settled) {
-            fail(new Error(`The previewer exited with code ${code} before connecting.\n${this.recentOutput}`));
+            fail(new Error(`The previewer exited with ${exitCode === null ? 'signal' : 'code'} ${code} before connecting.\n${this.recentOutput}`));
           } else if (!this.disposed) {
             this.emit('exit', { code, output: this.recentOutput });
           }

@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { AVALONIA_TEMPLATES_PACKAGE } from '../constants';
+import { noteBuild } from './buildServers';
 import { config } from './config';
 import type { Logger } from './logger';
 import { ProcessError, runProcess, type ProcessResult } from './process';
@@ -27,6 +28,9 @@ export class DotnetCli {
   async run(args: readonly string[], options: DotnetRunOptions = {}): Promise<ProcessResult> {
     const commandLine = formatCommandLine(this.executable, args);
     this.logger.info(`> ${commandLine}${options.cwd ? `  (in ${options.cwd})` : ''}`);
+    if (args[0] === 'build' || args[0] === 'run') {
+      noteBuild();
+    }
     const result = await runProcess(this.executable, args, {
       cwd: options.cwd,
       token: options.token,

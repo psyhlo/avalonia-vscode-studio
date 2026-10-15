@@ -90,7 +90,15 @@ describe('msbuild: evaluation rules', () => {
     );
     assert.equal(model.assemblyName, 'Right');
     assert.deepEqual(model.targetFrameworks, ['net9.0', 'net9.0-android', 'net9.0-browser']);
-    assert.equal(model.isExecutable, true);
+    // A library multi-targeting mobile/browser is still a library.
+    assert.equal(model.isExecutable, false);
+  });
+
+  it('treats only OutputType Exe/WinExe and WebAssembly projects as executable', () => {
+    const app = project('<PropertyGroup><OutputType>Exe</OutputType><TargetFrameworks>net9.0-android;net9.0-ios</TargetFrameworks></PropertyGroup>');
+    assert.equal(evaluateProject('App', app).isExecutable, true);
+    const library = project('<PropertyGroup><OutputType>Library</OutputType><TargetFrameworks>net9.0;net9.0-android</TargetFrameworks></PropertyGroup>');
+    assert.equal(evaluateProject('Lib', library).isExecutable, false);
   });
 
   it('treats non-Avalonia projects as such', () => {

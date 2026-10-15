@@ -3,6 +3,7 @@ import { Commands, ContextKeys, StateKeys, TASK_TYPE } from '../constants';
 import { platformOf } from '../project/msbuild';
 import type { AvaloniaProject, ProjectService } from '../project/ProjectService';
 import { config } from '../util/config';
+import { buildEnvironment, noteBuild } from '../util/buildServers';
 import type { Logger } from '../util/logger';
 import { displayPath, ensureTrusted } from '../util/workspace';
 import { dotnetArgsFor, pickDefaultStartupProject } from './launchArgs';
@@ -194,12 +195,13 @@ export class StartupProjectManager implements vscode.Disposable {
       folder,
       `${command} ${project.name}${framework ? ` (${framework})` : ''}`,
       'avalonia',
-      new vscode.ProcessExecution(config.dotnetPath(), args, { cwd: project.dirUri.fsPath }),
+      new vscode.ProcessExecution(config.dotnetPath(), args, { cwd: project.dirUri.fsPath, env: buildEnvironment() as Record<string, string> }),
       '$msCompile',
     );
     task.group = command === 'build' ? vscode.TaskGroup.Build : undefined;
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, clear: true, panel: vscode.TaskPanelKind.Dedicated };
     this.logger.info(`Starting task: dotnet ${args.join(' ')}`);
+    noteBuild();
     await vscode.tasks.executeTask(task);
   }
 

@@ -38,7 +38,7 @@ function findTests(dir) {
 /** @type {import('esbuild').BuildOptions} */
 const options = integration
   ? {
-      entryPoints: ['test/integration/index.ts', 'test/integration/catalog.ts'],
+      entryPoints: ['test/integration/index.ts', 'test/integration/catalog.ts', 'test/integration/hosts.ts'],
       outdir: 'out/integration',
       bundle: true,
       platform: 'node',
