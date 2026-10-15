@@ -1,0 +1,18 @@
+C:\src\BuildErr\ViewModels\StatusViewModel.cs(10,37): error CS0103: The name 'undefinedThing' does not exist in the current context [C:\src\BuildErr\MvvmApp.csproj]
+
+Build FAILED.
+
+C:\src\BuildErr\ViewModels\StatusViewModel.cs(10,37): error CS0103: The name 'undefinedThing' does not exist in the current context [C:\src\BuildErr\MvvmApp.csproj]
+    0 Warning(s)
+    1 Error(s)
+
+Time Elapsed 00:00:00.80
+C:\src\BuildErr\Views/MainWindow.axaml(19,6,19,6): Avalonia error AVLN2000: Unable to resolve suitable regular or attached property Bogus on type Avalonia.Controls:Avalonia.Controls.TextBox Line 19, position 6. [C:\src\BuildErr\MvvmApp.csproj]
+
+Build FAILED.
+
+C:\src\BuildErr\Views/MainWindow.axaml(19,6,19,6): Avalonia error AVLN2000: Unable to resolve suitable regular or attached property Bogus on type Avalonia.Controls:Avalonia.Controls.TextBox Line 19, position 6. [C:\src\BuildErr\MvvmApp.csproj]
+    0 Warning(s)
+    1 Error(s)
+
+Time Elapsed 00:00:01.05

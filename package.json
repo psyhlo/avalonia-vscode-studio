@@ -1,0 +1,815 @@
+{
+  "name": "avalonia-studio",
+  "displayName": "Avalonia Studio",
+  "description": "Avalonia UI tooling for VS Code: live AXAML previewer, IntelliSense, scaffolding, MVVM refactorings and an end-to-end localization (i18n) suite.",
+  "version": "0.1.0",
+  "publisher": "avalonia-studio",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets",
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "avalonia",
+    "axaml",
+    "xaml",
+    "dotnet",
+    "mvvm",
+    "localization",
+    "i18n",
+    "previewer"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/*.axaml",
+    "workspaceContains:**/*.paml"
+  ],
+  "capabilities": {
+    "virtualWorkspaces": false,
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Building, running and previewing projects executes code from the workspace and is disabled until the workspace is trusted.",
+      "restrictedConfigurations": [
+        "avalonia.dotnet.path",
+        "avalonia.preview.designerHostPath"
+      ]
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "axaml",
+        "aliases": [
+          "AXAML",
+          "Avalonia XAML",
+          "axaml"
+        ],
+        "extensions": [
+          ".axaml",
+          ".paml"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "axaml",
+        "scopeName": "text.xml.axaml",
+        "path": "./syntaxes/axaml.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "axaml",
+        "path": "./snippets/axaml.code-snippets"
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "avalonia",
+        "required": [
+          "command",
+          "project"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "build",
+              "run"
+            ],
+            "description": "The dotnet operation to perform."
+          },
+          "project": {
+            "type": "string",
+            "description": "Path to the .csproj file."
+          },
+          "framework": {
+            "type": "string",
+            "description": "Target framework moniker (e.g. net9.0, net9.0-browser)."
+          }
+        }
+      }
+    ],
+    "commands": [
+      {
+        "command": "avalonia.preview.openToSide",
+        "title": "Open Preview to the Side",
+        "category": "Avalonia",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "avalonia.preview.open",
+        "title": "Open Preview",
+        "category": "Avalonia",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "avalonia.preview.refresh",
+        "title": "Rebuild and Refresh Preview",
+        "category": "Avalonia",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "avalonia.i18n.extractStrings",
+        "title": "Extract Localizable Strings",
+        "category": "Avalonia",
+        "icon": "$(symbol-string)"
+      },
+      {
+        "command": "avalonia.i18n.extractStringAtCursor",
+        "title": "Extract String to Localization Resource",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.i18n.openTranslationManager",
+        "title": "Open Translation Manager",
+        "category": "Avalonia",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "avalonia.i18n.addLanguage",
+        "title": "Add Language…",
+        "category": "Avalonia",
+        "icon": "$(add)"
+      },
+      {
+        "command": "avalonia.i18n.configureTranslation",
+        "title": "Configure Auto-Translate…",
+        "category": "Avalonia",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "avalonia.project.create",
+        "title": "Create New Project…",
+        "category": "Avalonia",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "avalonia.item.new",
+        "title": "New Avalonia Item…",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.item.newWindow",
+        "title": "New Window",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.item.newUserControl",
+        "title": "New UserControl",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.item.newTemplatedControl",
+        "title": "New TemplatedControl",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.item.newResourceDictionary",
+        "title": "New ResourceDictionary",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.item.newStyles",
+        "title": "New Styles",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.navigation.toggleCodeBehind",
+        "title": "Toggle Between AXAML and Code-Behind",
+        "category": "Avalonia",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "avalonia.mvvm.generateViewModel",
+        "title": "Generate ViewModel Stub",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.refactor.extractUserControl",
+        "title": "Extract Selection to UserControl",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.refactor.wrapWith",
+        "title": "Wrap With Container…",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.build.selectStartupProject",
+        "title": "Select Startup Project",
+        "category": "Avalonia",
+        "icon": "$(star-empty)"
+      },
+      {
+        "command": "avalonia.build.selectTargetFramework",
+        "title": "Select Target Framework",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.build.build",
+        "title": "Build Startup Project",
+        "category": "Avalonia",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "avalonia.build.run",
+        "title": "Run Startup Project",
+        "category": "Avalonia",
+        "icon": "$(play)"
+      },
+      {
+        "command": "avalonia.devtools.ensureDiagnostics",
+        "title": "Verify / Install Avalonia DevTools",
+        "category": "Avalonia",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "avalonia.workspace.configureFileNesting",
+        "title": "Configure Explorer File Nesting for AXAML",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.showOutput",
+        "title": "Show Output Log",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.views.refresh",
+        "title": "Refresh",
+        "category": "Avalonia",
+        "icon": "$(refresh)"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "avalonia.explorer.new",
+        "label": "New Avalonia Item"
+      },
+      {
+        "id": "avalonia.editor.context",
+        "label": "Avalonia"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "avalonia.preview.openToSide",
+          "when": "editorLangId == axaml"
+        },
+        {
+          "command": "avalonia.preview.open",
+          "when": "editorLangId == axaml"
+        },
+        {
+          "command": "avalonia.preview.refresh",
+          "when": "avalonia.previewActive"
+        },
+        {
+          "command": "avalonia.i18n.extractStringAtCursor",
+          "when": "editorLangId == axaml || editorLangId == csharp"
+        },
+        {
+          "command": "avalonia.navigation.toggleCodeBehind",
+          "when": "editorLangId == axaml || editorLangId == csharp"
+        },
+        {
+          "command": "avalonia.mvvm.generateViewModel",
+          "when": "editorLangId == axaml"
+        },
+        {
+          "command": "avalonia.refactor.extractUserControl",
+          "when": "editorLangId == axaml && editorHasSelection"
+        },
+        {
+          "command": "avalonia.refactor.wrapWith",
+          "when": "editorLangId == axaml"
+        },
+        {
+          "command": "avalonia.build.selectTargetFramework",
+          "when": "avalonia.hasStartupProject"
+        },
+        {
+          "command": "avalonia.build.build",
+          "when": "avalonia.hasStartupProject"
+        },
+        {
+          "command": "avalonia.build.run",
+          "when": "avalonia.hasStartupProject"
+        },
+        {
+          "command": "avalonia.views.refresh",
+          "when": "false"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "avalonia.preview.openToSide",
+          "when": "resourceLangId == axaml",
+          "group": "navigation@1"
+        },
+        {
+          "command": "avalonia.navigation.toggleCodeBehind",
+          "when": "resourceLangId == axaml || resourceFilename =~ /\\.(axaml|paml)\\.cs$/",
+          "group": "navigation@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "avalonia.editor.context",
+          "when": "editorLangId == axaml || (editorLangId == csharp && avalonia.hasAvaloniaProject)",
+          "group": "1_modification@90"
+        }
+      ],
+      "avalonia.editor.context": [
+        {
+          "command": "avalonia.navigation.toggleCodeBehind",
+          "group": "1_navigation@1"
+        },
+        {
+          "command": "avalonia.preview.openToSide",
+          "when": "editorLangId == axaml",
+          "group": "1_navigation@2"
+        },
+        {
+          "command": "avalonia.i18n.extractStringAtCursor",
+          "group": "2_i18n@1"
+        },
+        {
+          "command": "avalonia.i18n.extractStrings",
+          "group": "2_i18n@2"
+        },
+        {
+          "command": "avalonia.mvvm.generateViewModel",
+          "when": "editorLangId == axaml",
+          "group": "3_refactor@1"
+        },
+        {
+          "command": "avalonia.refactor.wrapWith",
+          "when": "editorLangId == axaml",
+          "group": "3_refactor@2"
+        },
+        {
+          "command": "avalonia.refactor.extractUserControl",
+          "when": "editorLangId == axaml && editorHasSelection",
+          "group": "3_refactor@3"
+        }
+      ],
+      "explorer/context": [
+        {
+          "submenu": "avalonia.explorer.new",
+          "when": "avalonia.hasAvaloniaProject && (explorerResourceIsFolder || resourceExtname == .axaml || resourceExtname == .cs)",
+          "group": "navigation@9"
+        },
+        {
+          "command": "avalonia.build.selectStartupProject",
+          "when": "avalonia.hasAvaloniaProject && resourceExtname == .csproj",
+          "group": "avalonia@1"
+        },
+        {
+          "command": "avalonia.devtools.ensureDiagnostics",
+          "when": "avalonia.hasAvaloniaProject && resourceExtname == .csproj",
+          "group": "avalonia@2"
+        },
+        {
+          "command": "avalonia.i18n.extractStrings",
+          "when": "avalonia.hasAvaloniaProject && (explorerResourceIsFolder || resourceExtname == .axaml || resourceExtname == .cs || resourceExtname == .csproj)",
+          "group": "avalonia@3"
+        }
+      ],
+      "avalonia.explorer.new": [
+        {
+          "command": "avalonia.item.newWindow",
+          "group": "1_views@1"
+        },
+        {
+          "command": "avalonia.item.newUserControl",
+          "group": "1_views@2"
+        },
+        {
+          "command": "avalonia.item.newTemplatedControl",
+          "group": "1_views@3"
+        },
+        {
+          "command": "avalonia.item.newResourceDictionary",
+          "group": "2_resources@1"
+        },
+        {
+          "command": "avalonia.item.newStyles",
+          "group": "2_resources@2"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "avalonia.project.create",
+          "when": "view == avalonia.projects",
+          "group": "navigation@1"
+        },
+        {
+          "command": "avalonia.views.refresh",
+          "when": "view == avalonia.projects || view == avalonia.localization || view == avalonia.home",
+          "group": "navigation@9"
+        },
+        {
+          "command": "avalonia.i18n.extractStrings",
+          "when": "view == avalonia.localization",
+          "group": "navigation@1"
+        },
+        {
+          "command": "avalonia.i18n.openTranslationManager",
+          "when": "view == avalonia.localization",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "avalonia.build.run",
+          "when": "view == avalonia.projects && (viewItem == avaloniaProject.executable || viewItem == avaloniaProject.startup)",
+          "group": "inline@1"
+        },
+        {
+          "command": "avalonia.build.build",
+          "when": "view == avalonia.projects && (viewItem == avaloniaProject.executable || viewItem == avaloniaProject.startup || viewItem == avaloniaProject.library)",
+          "group": "inline@2"
+        },
+        {
+          "command": "avalonia.build.selectStartupProject",
+          "when": "view == avalonia.projects && viewItem == avaloniaProject.executable",
+          "group": "inline@3"
+        },
+        {
+          "command": "avalonia.build.run",
+          "when": "view == avalonia.projects && (viewItem == avaloniaProject.executable || viewItem == avaloniaProject.startup)",
+          "group": "1_run@1"
+        },
+        {
+          "command": "avalonia.build.build",
+          "when": "view == avalonia.projects && (viewItem == avaloniaProject.executable || viewItem == avaloniaProject.startup || viewItem == avaloniaProject.library)",
+          "group": "1_run@2"
+        },
+        {
+          "command": "avalonia.build.selectStartupProject",
+          "when": "view == avalonia.projects && viewItem == avaloniaProject.executable",
+          "group": "1_run@3"
+        },
+        {
+          "command": "avalonia.i18n.extractStrings",
+          "when": "view == avalonia.projects && (viewItem == avaloniaProject.executable || viewItem == avaloniaProject.startup || viewItem == avaloniaProject.library)",
+          "group": "2_tools@1"
+        },
+        {
+          "command": "avalonia.i18n.openTranslationManager",
+          "when": "view == avalonia.projects && (viewItem == avaloniaProject.executable || viewItem == avaloniaProject.startup || viewItem == avaloniaProject.library)",
+          "group": "2_tools@2"
+        },
+        {
+          "command": "avalonia.devtools.ensureDiagnostics",
+          "when": "view == avalonia.projects && (viewItem == avaloniaProject.executable || viewItem == avaloniaProject.startup || viewItem == avaloniaProject.library)",
+          "group": "2_tools@3"
+        },
+        {
+          "command": "avalonia.i18n.addLanguage",
+          "when": "view == avalonia.localization && viewItem == avaloniaLocalization.project",
+          "group": "inline@1"
+        },
+        {
+          "command": "avalonia.i18n.extractStrings",
+          "when": "view == avalonia.localization && (viewItem == avaloniaLocalization.project || viewItem == avaloniaLocalization.none)",
+          "group": "inline@2"
+        },
+        {
+          "command": "avalonia.i18n.openTranslationManager",
+          "when": "view == avalonia.localization && viewItem == avaloniaLocalization.project",
+          "group": "inline@3"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "avalonia.preview.openToSide",
+        "key": "ctrl+k v",
+        "mac": "cmd+k v",
+        "when": "editorLangId == axaml"
+      },
+      {
+        "command": "avalonia.navigation.toggleCodeBehind",
+        "key": "alt+o",
+        "when": "editorTextFocus && (editorLangId == axaml || resourceFilename =~ /\\.(axaml|paml)\\.cs$/)"
+      }
+    ],
+    "configuration": [
+      {
+        "title": "General",
+        "properties": {
+          "avalonia.dotnet.path": {
+            "type": "string",
+            "default": "dotnet",
+            "scope": "machine-overridable",
+            "markdownDescription": "Path to the `dotnet` executable. Defaults to the one found on `PATH`."
+          },
+          "avalonia.fileNesting.mode": {
+            "type": "string",
+            "enum": [
+              "user",
+              "workspace",
+              "off"
+            ],
+            "enumDescriptions": [
+              "Add the AXAML nesting patterns to your user settings once.",
+              "Add the AXAML nesting patterns to the current workspace settings once.",
+              "Never touch `explorer.fileNesting.*` settings."
+            ],
+            "default": "user",
+            "markdownDescription": "Controls where nesting patterns for `.axaml.cs` code-behind files are written to `#explorer.fileNesting.patterns#`."
+          }
+        }
+      },
+      {
+        "title": "Scaffolding",
+        "properties": {
+          "avalonia.project.defaultFramework": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "Target framework passed to `dotnet new` when creating projects (e.g. `net9.0`). Leave empty to choose interactively."
+          },
+          "avalonia.project.mvvmToolkit": {
+            "type": "string",
+            "enum": [
+              "CommunityToolkit",
+              "ReactiveUI"
+            ],
+            "default": "CommunityToolkit",
+            "description": "Default MVVM toolkit offered by the project wizard."
+          },
+          "avalonia.items.createViewModel": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "always",
+              "never"
+            ],
+            "default": "ask",
+            "description": "Whether a matching ViewModel is generated alongside new Windows and UserControls."
+          },
+          "avalonia.items.registerInApp": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "always",
+              "never"
+            ],
+            "default": "ask",
+            "markdownDescription": "Whether new Styles, ResourceDictionary and TemplatedControl files are registered in `App.axaml`."
+          },
+          "avalonia.items.fileScopedNamespaces": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "always",
+              "never"
+            ],
+            "enumDescriptions": [
+              "Use file-scoped namespaces when the project targets C# 10 or newer.",
+              "Always use file-scoped namespaces.",
+              "Always use block-scoped namespaces."
+            ],
+            "default": "auto",
+            "description": "Namespace style used in generated C# files."
+          },
+          "avalonia.items.openAfterCreate": {
+            "type": "boolean",
+            "default": true,
+            "description": "Open the primary file after creating a new Avalonia item."
+          }
+        }
+      },
+      {
+        "title": "Previewer",
+        "properties": {
+          "avalonia.preview.autoOpen": {
+            "type": "boolean",
+            "default": false,
+            "description": "Automatically open the previewer to the side when an AXAML file is opened."
+          },
+          "avalonia.preview.buildBeforePreview": {
+            "type": "boolean",
+            "default": true,
+            "description": "Build the project before starting the previewer if its output is missing or stale."
+          },
+          "avalonia.preview.designerHostPath": {
+            "type": "string",
+            "default": "",
+            "scope": "machine-overridable",
+            "markdownDescription": "Explicit path to `Avalonia.Designer.HostApp.dll`. Leave empty to resolve it from the project's NuGet packages."
+          },
+          "avalonia.preview.defaultDevice": {
+            "type": "string",
+            "enum": [
+              "fit",
+              "desktop1080p",
+              "tablet",
+              "mobile"
+            ],
+            "default": "fit",
+            "description": "Initial device/resolution preset of the previewer."
+          },
+          "avalonia.preview.defaultTheme": {
+            "type": "string",
+            "enum": [
+              "Default",
+              "Light",
+              "Dark"
+            ],
+            "default": "Default",
+            "description": "Initial theme variant used by the previewer."
+          }
+        }
+      },
+      {
+        "title": "Localization",
+        "properties": {
+          "avalonia.i18n.format": {
+            "type": "string",
+            "enum": [
+              "resx",
+              "axaml"
+            ],
+            "enumDescriptions": [
+              "Standard .NET .resx files with a generated designer class. AXAML uses {x:Static lang:Resources.Key}.",
+              "Avalonia ResourceDictionary string files for dynamic language switching. AXAML uses {DynamicResource Key}."
+            ],
+            "default": "resx",
+            "description": "Localization architecture used when extracting strings."
+          },
+          "avalonia.i18n.resourceDirectory": {
+            "type": "string",
+            "default": "Lang",
+            "description": "Folder (relative to the project) holding the localization resource files."
+          },
+          "avalonia.i18n.resourceBaseName": {
+            "type": "string",
+            "default": "Strings",
+            "markdownDescription": "Base name of resource files and of the generated class: `Strings` → `Strings.resx`, `Strings.bg-BG.resx` and `Strings.Designer.cs` (or `Strings.axaml`, `Strings.bg-BG.axaml`). Avoid `Resources`: inside Avalonia controls it collides with the `Resources` property, so references to it are emitted fully qualified."
+          },
+          "avalonia.i18n.defaultCulture": {
+            "type": "string",
+            "default": "en",
+            "description": "Culture of the neutral (default) resource file."
+          },
+          "avalonia.i18n.xmlnsPrefix": {
+            "type": "string",
+            "default": "lang",
+            "markdownDescription": "XML namespace prefix used for `{x:Static}` references to the generated resource class."
+          },
+          "avalonia.i18n.keyPattern": {
+            "type": "string",
+            "default": "{View}_{Element}_{Property}",
+            "markdownDescription": "Pattern for generated resource keys. Tokens: `{View}`, `{Element}`, `{Property}`, `{Text}`."
+          },
+          "avalonia.i18n.localizableAttributes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [
+              "Text",
+              "Content",
+              "Header",
+              "Title",
+              "Watermark",
+              "PlaceholderText",
+              "ToolTip.Tip",
+              "Description",
+              "Label",
+              "AutomationProperties.Name",
+              "AutomationProperties.HelpText"
+            ],
+            "description": "AXAML attributes whose literal values are treated as user-facing strings."
+          },
+          "avalonia.i18n.ignoredInvocations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [
+              "Console.*",
+              "Debug.*",
+              "Trace.*",
+              "*.Log*",
+              "Log.*",
+              "Logger.*",
+              "_logger.*",
+              "logger.*"
+            ],
+            "description": "C# invocation patterns whose string arguments are never extracted (in addition to built-in exception, logging and serialization filters)."
+          },
+          "avalonia.i18n.translation.endpoint": {
+            "type": "string",
+            "default": "",
+            "format": "uri",
+            "markdownDescription": "OpenAI-compatible chat completions URL used by **Auto-translate** in the Translation Studio. Set it with the `Avalonia: Configure Auto-Translate…` command; the API key is kept in VS Code secret storage."
+          },
+          "avalonia.i18n.translation.model": {
+            "type": "string",
+            "default": "",
+            "description": "Model name sent to the auto-translate endpoint."
+          },
+          "avalonia.inlayHints.localizedValues": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show the default-language text as an inlay hint next to localization resource keys."
+          }
+        }
+      },
+      {
+        "title": "Editor",
+        "properties": {
+          "avalonia.colorDecorators.enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show inline color swatches for colors and brushes in AXAML."
+          }
+        }
+      }
+    ],
+    "configurationDefaults": {
+      "[axaml]": {
+        "editor.quickSuggestions": {
+          "other": true,
+          "comments": false,
+          "strings": true
+        },
+        "editor.autoClosingBrackets": "always"
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "avalonia",
+          "title": "Avalonia",
+          "icon": "media/avalonia.svg"
+        }
+      ]
+    },
+    "views": {
+      "avalonia": [
+        {
+          "type": "webview",
+          "id": "avalonia.home",
+          "name": "Home",
+          "icon": "media/avalonia.svg"
+        },
+        {
+          "id": "avalonia.projects",
+          "name": "Projects",
+          "icon": "media/avalonia.svg"
+        },
+        {
+          "id": "avalonia.localization",
+          "name": "Localization",
+          "icon": "media/avalonia.svg"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "avalonia.projects",
+        "contents": "No Avalonia projects in this workspace.\n[Create Avalonia Project](command:avalonia.project.create)\n[Open Folder](command:workbench.action.files.openFolder)",
+        "when": "avalonia.projectCount == 0"
+      },
+      {
+        "view": "avalonia.localization",
+        "contents": "Open an Avalonia project to manage its translations.",
+        "when": "!avalonia.hasAvaloniaProject"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "npm run check-types && node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "package": "npm run check-types && node esbuild.mjs --production",
+    "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.webview.json",
+    "test": "node esbuild.mjs --tests && node --test \"out/test/**/*.test.js\"",
+    "test:integration": "npm run compile && node esbuild.mjs --integration && node test/integration/runTest.mjs",
+    "vsix": "vsce package --allow-missing-repository --skip-license"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.11.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/codicons": "^0.0.36",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.0"
+  }
+}

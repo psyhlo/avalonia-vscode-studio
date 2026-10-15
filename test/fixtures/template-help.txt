@@ -1,0 +1,127 @@
+=== avalonia.mvvm
+Avalonia .NET MVVM App (C#)
+Author: AvaloniaUI
+Description: A cross-platform Avalonia UI Application using the MVVM pattern targeting Desktop
+
+Usage:
+  dotnet new avalonia.mvvm [options] [template options]
+
+Options:
+  -n, --name <name>       The name for the output being created. If no name is specified, the name of the output directory is used.
+  -o, --output <output>   Location to place the generated output.
+  --dry-run               Displays a summary of what would happen if the given command line were run if it would result in a template creation. [default: False]
+  --force                 Forces content to be generated even if it would change existing files. [default: False]
+  --no-update-check       Disables checking for the template package updates when instantiating a template. [default: False]
+  --project <project>     The project that should be used for context evaluation.
+  -lang, --language <C#>  Specifies the template language to instantiate.
+  --type <project>        Specifies the template type to instantiate.
+
+Template options:
+  -f, --framework <net10.0|net8.0|net9.0>     The target framework for the project.
+                                              Type: choice
+                                                net8.0   Target net8.0
+                                                net9.0   Target net9.0
+                                                net10.0  Target net10.0
+                                              Default: net10.0
+  --no-restore                                If specified, skips the automatic restore of the project on create.
+                                              Type: bool
+                                              Default: false
+  -m, --mvvm <CommunityToolkit|ReactiveUI>    MVVM toolkit to use in the template.
+                                              Type: choice
+                                                ReactiveUI        Choose ReactiveUI as MVVM toolkit in the template.
+                                                CommunityToolkit  Choose CommunityToolkit as MVVM toolkit in the template.
+                                              Default: CommunityToolkit
+  -av, --avalonia-version <avalonia-version>  The target version of Avalonia NuGet packages.
+                                              Type: text
+                                              Default: 12.1.4
+  -rvl, --remove-view-locator                 Defines if your app will use default ViewLocator made by Avalonia Team or you are planning to use a custom one. Removing ViewLocator may be useful in code trimming scenarios. Default ViewLocator is not trimming-friendly.
+                                              Type: bool
+                                              Default: false
+
+To see help for other template languages (F#), use --language option:
+   dotnet new avalonia.mvvm -h --language F#
+
+=== avalonia.xplat
+Avalonia Cross Platform Application (C#)
+Author: AvaloniaUI
+Description: A cross-platform Avalonia UI Application using the MVVM pattern targeting Desktop, Mobile and Browser with WebAssembly
+
+Usage:
+  dotnet new avalonia.xplat [options] [template options]
+
+Options:
+  -n, --name <name>       The name for the output being created. If no name is specified, the name of the output directory is used.
+  -o, --output <output>   Location to place the generated output.
+  --dry-run               Displays a summary of what would happen if the given command line were run if it would result in a template creation. [default: False]
+  --force                 Forces content to be generated even if it would change existing files. [default: False]
+  --no-update-check       Disables checking for the template package updates when instantiating a template. [default: False]
+  --project <project>     The project that should be used for context evaluation.
+  -lang, --language <C#>  Specifies the template language to instantiate.
+  --type <solution>       Specifies the template type to instantiate.
+
+Template options:
+  -f, --framework <net10.0>                                                             The target framework for the project.
+                                                                                        Type: choice
+                                                                                          net10.0  Target net10.0
+                                                                                        Default: net10.0
+  -m, --mvvm <CommunityToolkit|ReactiveUI>                                              MVVM toolkit to use in the template.
+                                                                                        Type: choice
+                                                                                          ReactiveUI        Choose ReactiveUI as MVVM toolkit in the template.
+                                                                                          CommunityToolkit  Choose CommunityToolkit as MVVM toolkit in the template.
+                                                                                        Default: CommunityToolkit
+  -page, --main-view-page-type <ContentPage|DrawerPage|NavigationPage|None|TabbedPage>  The type of main view page to create.
+                                                                                        Type: choice
+                                                                                          None            Create the main view as a UserControl
+                                                                                          ContentPage     Create the main view as a ContentPage
+                                                                                          TabbedPage      Create the main view as a TabbedPage
+                                                                                          DrawerPage      Create the main view as a DrawerPage with a child NavigationPage
+                                                                                          NavigationPage  Create the main view as a NavigationPage
+                                                                                        Default: None
+  -av, --avalonia-version <avalonia-version>                                            The target version of Avalonia NuGet packages.
+                                                                                        Type: text
+                                                                                        Default: 12.1.4
+  -rvl, --remove-view-locator                                                           Defines if your app will use default ViewLocator made by Avalonia Team or you are planning to use a custom one. Removing ViewLocator may be useful in code trimming scenarios. Default ViewLocator is not trimming-friendly.
+                                                                                        Type: bool
+                                                                                        Default: false
+  -cpm                                                                                  Defines if your app will use Central Package Management (CPM). If disabled, Directory.Build.props will be created with shared Avalonia version.
+                                                                                        Type: bool
+                                                                                        Default: true
+
+To see help for other template languages (F#), use --language option:
+   dotnet new avalonia.xplat -h --language F#
+
+=== avalonia.app
+Avalonia .NET App (C#)
+Author: AvaloniaUI
+Description: A cross-platform Avalonia UI Application targeting Desktop
+
+Usage:
+  dotnet new avalonia.app [options] [template options]
+
+Options:
+  -n, --name <name>       The name for the output being created. If no name is specified, the name of the output directory is used.
+  -o, --output <output>   Location to place the generated output.
+  --dry-run               Displays a summary of what would happen if the given command line were run if it would result in a template creation. [default: False]
+  --force                 Forces content to be generated even if it would change existing files. [default: False]
+  --no-update-check       Disables checking for the template package updates when instantiating a template. [default: False]
+  --project <project>     The project that should be used for context evaluation.
+  -lang, --language <C#>  Specifies the template language to instantiate.
+  --type <project>        Specifies the template type to instantiate.
+
+Template options:
+  -f, --framework <net10.0|net8.0|net9.0>     The target framework for the project.
+                                              Type: choice
+                                                net8.0   Target net8.0
+                                                net9.0   Target net9.0
+                                                net10.0  Target net10.0
+                                              Default: net10.0
+  --no-restore                                If specified, skips the automatic restore of the project on create.
+                                              Type: bool
+                                              Default: false
+  -av, --avalonia-version <avalonia-version>  The target version of Avalonia NuGet packages.
+                                              Type: text
+                                              Default: 12.1.4
+
+To see help for other template languages (F#), use --language option:
+   dotnet new avalonia.app -h --language F#
+

@@ -1,0 +1,99 @@
+{
+  "Grid with definitions": {
+    "prefix": "grid",
+    "description": "Grid with row and column definitions",
+    "body": [
+      "<Grid RowDefinitions=\"${1:Auto,*}\" ColumnDefinitions=\"${2:*,*}\">",
+      "\t$0",
+      "</Grid>"
+    ]
+  },
+  "StackPanel": {
+    "prefix": "stack",
+    "description": "StackPanel with spacing",
+    "body": [
+      "<StackPanel Orientation=\"${1|Vertical,Horizontal|}\" Spacing=\"${2:8}\">",
+      "\t$0",
+      "</StackPanel>"
+    ]
+  },
+  "Style": {
+    "prefix": "style",
+    "description": "Style with selector",
+    "body": [
+      "<Style Selector=\"${1:Button}${2::pointerover}\">",
+      "\t<Setter Property=\"${3:Background}\" Value=\"${4:Transparent}\" />",
+      "</Style>"
+    ]
+  },
+  "ControlTheme": {
+    "prefix": "controltheme",
+    "description": "ControlTheme for a control type",
+    "body": [
+      "<ControlTheme x:Key=\"{x:Type ${1:Button}}\" TargetType=\"${1:Button}\">",
+      "\t<Setter Property=\"Template\">",
+      "\t\t<ControlTemplate>",
+      "\t\t\t$0",
+      "\t\t</ControlTemplate>",
+      "\t</Setter>",
+      "</ControlTheme>"
+    ]
+  },
+  "Setter": {
+    "prefix": "setter",
+    "body": ["<Setter Property=\"${1}\" Value=\"${2}\" />"]
+  },
+  "Compiled binding": {
+    "prefix": "cbind",
+    "description": "Compiled binding markup extension",
+    "body": ["{CompiledBinding ${1:Path}${2:, Mode=${3|OneWay,TwoWay,OneTime,OneWayToSource|}}}"]
+  },
+  "Binding": {
+    "prefix": "bind",
+    "body": ["{Binding ${1:Path}}"]
+  },
+  "DynamicResource": {
+    "prefix": "dynres",
+    "body": ["{DynamicResource ${1:Key}}"]
+  },
+  "StaticResource": {
+    "prefix": "statres",
+    "body": ["{StaticResource ${1:Key}}"]
+  },
+  "Design.DataContext": {
+    "prefix": "designdc",
+    "description": "Design-time DataContext",
+    "body": [
+      "<Design.DataContext>",
+      "\t<${1:vm}:${2:MainViewModel} />",
+      "</Design.DataContext>"
+    ]
+  },
+  "Design.PreviewWith": {
+    "prefix": "previewwith",
+    "description": "Previewer content for Styles and ResourceDictionary files",
+    "body": [
+      "<Design.PreviewWith>",
+      "\t<Border Padding=\"20\">",
+      "\t\t$0",
+      "\t</Border>",
+      "</Design.PreviewWith>"
+    ]
+  },
+  "ItemsControl with DataTemplate": {
+    "prefix": "items",
+    "body": [
+      "<ItemsControl ItemsSource=\"{Binding ${1:Items}}\">",
+      "\t<ItemsControl.ItemTemplate>",
+      "\t\t<DataTemplate x:DataType=\"${2:vm:ItemViewModel}\">",
+      "\t\t\t<TextBlock Text=\"{Binding ${3:Name}}\" />",
+      "\t\t</DataTemplate>",
+      "\t</ItemsControl.ItemTemplate>",
+      "</ItemsControl>"
+    ]
+  },
+  "Region": {
+    "prefix": "#region",
+    "body": ["<!-- #region ${1:Name} -->", "$0", "<!-- #endregion -->"]
+  }
+}

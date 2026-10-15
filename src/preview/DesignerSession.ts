@@ -1,0 +1,213 @@
+// One running Avalonia designer host (Avalonia.Designer.HostApp) connected over the avalonia-remote
+// protocol. Node-only (no `vscode` import) so it can be exercised directly against a real host.
+
+import { spawn, type ChildProcess } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import * as net from 'node:net';
+import {
+  frameReceived,
+  MessageReader,
+  PixelFormat,
+  readFrame,
+  readXamlResult,
+  renderInfo,
+  supportedPixelFormats,
+  updateXaml,
+  viewportAllocated,
+  type FrameData,
+  type XamlResult,
+} from './designerProtocol';
+
+export interface DesignerLaunchOptions {
+  readonly dotnetPath: string;
+  /** Avalonia.Designer.HostApp.dll */
+  readonly hostAppPath: string;
+  /** Executable project outputs. */
+  readonly runtimeConfigPath: string;
+  readonly depsFilePath: string;
+  readonly targetPath: string;
+  readonly cwd?: string;
+  readonly startTimeoutMs?: number;
+  /** Render DPI; 96 × devicePixelRatio gives crisp frames on high-DPI screens. */
+  readonly dpi?: number;
+}
+
+export interface DesignerSessionEvents {
+  frame: [FrameData];
+  result: [XamlResult];
+  resize: [{ width: number; height: number }];
+  log: [string];
+  exit: [{ code: number | null; output: string }];
+}
+
+/** Lifecycle: `start()` → `update()` (any number of times) → `dispose()`. Emits typed events. */
+export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
+  private server: net.Server | undefined;
+  private socket: net.Socket | undefined;
+  private process: ChildProcess | undefined;
+  private output: string[] = [];
+  private disposed = false;
+  private readonly dpi: number;
+
+  constructor(private readonly options: DesignerLaunchOptions) {
+    super();
+    this.dpi = options.dpi ?? 96;
+  }
+
+  get isRunning(): boolean {
+    return !this.disposed && this.socket !== undefined && !this.socket.destroyed;
+  }
+
+  /** Last lines of the host's console output (for error reporting). */
+  get recentOutput(): string {
+    return this.output.slice(-40).join('');
+  }
+
+  /** Launches the host and waits until it has connected and started a designer session. */
+  start(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const fail = (error: Error) => {
+        if (!settled) {
+          settled = true;
+          this.dispose();
+          reject(error);
+        }
+      };
+      const timer = setTimeout(
+        () => fail(new Error(`The previewer did not start within ${(this.options.startTimeoutMs ?? 60_000) / 1000}s.\n${this.recentOutput}`)),
+        this.options.startTimeoutMs ?? 60_000,
+      );
+
+      const server = net.createServer((socket) => {
+        if (this.socket) {
+          socket.destroy();
+          return;
+        }
+        this.socket = socket;
+        socket.setNoDelay(true);
+        const reader = new MessageReader();
+        socket.on('data', (chunk) => {
+          let messages;
+          try {
+            messages = reader.push(chunk);
+          } catch (error) {
+            this.emit('log', `Protocol error: ${error instanceof Error ? error.message : String(error)}\n`);
+            socket.destroy();
+            return;
+          }
+          for (const message of messages) {
+            switch (message.name) {
+              case 'startDesignerSession':
+                // Negotiate before the first XAML arrives: RGBA frames need no conversion in the webview.
+                this.send(supportedPixelFormats([PixelFormat.Rgba8888]));
+                this.send(renderInfo(this.dpi));
+                if (!settled) {
+                  settled = true;
+                  clearTimeout(timer);
+                  resolve();
+                }
+                break;
+              case 'frame': {
+                const frame = readFrame(message.body);
+                // Acknowledge immediately; the host waits for this before rendering the next frame.
+                this.send(frameReceived(frame.sequenceId));
+                this.emit('frame', frame);
+                break;
+              }
+              case 'updateXamlResult':
+                this.emit('result', readXamlResult(message.body));
+                break;
+              case 'requestViewportResize': {
+                const width = Number(message.body.Width ?? 0);
+                const height = Number(message.body.Height ?? 0);
+                this.send(viewportAllocated(width, height, this.dpi));
+                this.emit('resize', { width, height });
+                break;
+              }
+              default:
+                break;
+            }
+          }
+        });
+        socket.on('error', (error) => this.emit('log', `Socket error: ${error.message}\n`));
+        socket.on('close', () => {
+          this.socket = undefined;
+        });
+      });
+      this.server = server;
+      server.on('error', (error) => fail(error));
+      server.listen(0, '127.0.0.1', () => {
+        const address = server.address() as net.AddressInfo;
+        const args = [
+          'exec',
+          '--runtimeconfig',
+          this.options.runtimeConfigPath,
+          '--depsfile',
+          this.options.depsFilePath,
+          this.options.hostAppPath,
+          '--transport',
+          `tcp-bson://127.0.0.1:${address.port}/`,
+          '--method',
+          'avalonia-remote',
+          this.options.targetPath,
+        ];
+        this.emit('log', `> ${this.options.dotnetPath} ${args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ')}\n`);
+        const child = spawn(this.options.dotnetPath, args, {
+          cwd: this.options.cwd,
+          windowsHide: true,
+          env: { ...process.env, DOTNET_NOLOGO: '1' },
+        });
+        this.process = child;
+        const capture = (chunk: Buffer) => {
+          const text = chunk.toString('utf8');
+          this.output.push(text);
+          if (this.output.length > 200) {
+            this.output.splice(0, this.output.length - 200);
+          }
+          this.emit('log', text);
+        };
+        child.stdout?.on('data', capture);
+        child.stderr?.on('data', capture);
+        child.on('error', (error) => fail(error));
+        child.on('exit', (code) => {
+          if (!settled) {
+            fail(new Error(`The previewer exited with code ${code} before connecting.\n${this.recentOutput}`));
+          } else if (!this.disposed) {
+            this.emit('exit', { code, output: this.recentOutput });
+          }
+          this.process = undefined;
+        });
+      });
+    });
+  }
+
+  /** Sends XAML to render. `assemblyPath` is the assembly owning the file; `projectPath` is like `/Views/Main.axaml`. */
+  update(xaml: string, assemblyPath: string, projectPath: string): void {
+    this.send(updateXaml(xaml, assemblyPath, projectPath));
+  }
+
+  /** Forwards an already encoded input message. */
+  sendRaw(message: Buffer): void {
+    this.send(message);
+  }
+
+  private send(message: Buffer): void {
+    if (this.socket && !this.socket.destroyed) {
+      this.socket.write(message);
+    }
+  }
+
+  dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+    this.socket?.destroy();
+    this.server?.close();
+    if (this.process && this.process.exitCode === null) {
+      this.process.kill();
+    }
+    this.removeAllListeners();
+  }
+}

@@ -1,0 +1,240 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "AXAML",
+  "scopeName": "text.xml.axaml",
+  "fileTypes": ["axaml", "paml"],
+  "patterns": [
+    { "include": "#prolog" },
+    { "include": "#comment" },
+    { "include": "#cdata" },
+    { "include": "#closing-tag" },
+    { "include": "#opening-tag" },
+    { "include": "#entity" },
+    { "include": "#bare-ampersand" }
+  ],
+  "repository": {
+    "prolog": {
+      "name": "meta.tag.preprocessor.xml",
+      "begin": "(<\\?)\\s*([-_a-zA-Z0-9]+)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.xml" },
+        "2": { "name": "entity.name.tag.xml" }
+      },
+      "end": "(\\?>)",
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.xml" }
+      },
+      "patterns": [
+        {
+          "match": " ([a-zA-Z-]+)(=)",
+          "captures": {
+            "1": { "name": "entity.other.attribute-name.xml" },
+            "2": { "name": "punctuation.separator.key-value.xml" }
+          }
+        },
+        { "include": "#plain-double-string" },
+        { "include": "#single-string" }
+      ]
+    },
+    "comment": {
+      "name": "comment.block.xml",
+      "begin": "<!--",
+      "beginCaptures": { "0": { "name": "punctuation.definition.comment.xml" } },
+      "end": "-->",
+      "endCaptures": { "0": { "name": "punctuation.definition.comment.xml" } }
+    },
+    "cdata": {
+      "name": "string.unquoted.cdata.xml",
+      "begin": "<!\\[CDATA\\[",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.xml" } },
+      "end": "]]>",
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.xml" } }
+    },
+    "closing-tag": {
+      "name": "meta.tag.xml",
+      "match": "(</)(?:([-\\w]+)(:))?([-\\w]+)(?:(\\.)([-\\w]+))?\\s*(>)",
+      "captures": {
+        "1": { "name": "punctuation.definition.tag.xml" },
+        "2": { "name": "entity.name.tag.namespace.xml" },
+        "3": { "name": "punctuation.separator.namespace.xml" },
+        "4": { "name": "entity.name.tag.localname.xml" },
+        "5": { "name": "punctuation.separator.property.axaml" },
+        "6": { "name": "entity.name.tag.property.axaml" },
+        "7": { "name": "punctuation.definition.tag.xml" }
+      }
+    },
+    "opening-tag": {
+      "name": "meta.tag.xml",
+      "begin": "(<)(?:([-\\w]+)(:))?([-\\w]+)(?:(\\.)([-\\w]+))?(?=[\\s/>])",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.xml" },
+        "2": { "name": "entity.name.tag.namespace.xml" },
+        "3": { "name": "punctuation.separator.namespace.xml" },
+        "4": { "name": "entity.name.tag.localname.xml" },
+        "5": { "name": "punctuation.separator.property.axaml" },
+        "6": { "name": "entity.name.tag.property.axaml" }
+      },
+      "end": "(/?>)",
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.xml" }
+      },
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#attribute" }
+      ]
+    },
+    "attribute": {
+      "patterns": [
+        {
+          "comment": "xmlns declarations",
+          "match": "\\b(xmlns)(?:(:)([-\\w]+))?\\s*(=)",
+          "captures": {
+            "1": { "name": "keyword.other.namespace.xmlns.xml" },
+            "2": { "name": "punctuation.separator.namespace.xml" },
+            "3": { "name": "entity.name.namespace.axaml" },
+            "4": { "name": "punctuation.separator.key-value.xml" }
+          }
+        },
+        {
+          "comment": "x:Name, x:Class, d:DesignWidth, mc:Ignorable and other prefixed attributes",
+          "match": "\\b([-\\w]+)(:)([-\\w]+)(?:(\\.)([-\\w]+))?\\s*(=)",
+          "captures": {
+            "1": { "name": "entity.other.attribute-name.namespace.xml" },
+            "2": { "name": "punctuation.separator.namespace.xml" },
+            "3": { "name": "entity.other.attribute-name.localname.xml" },
+            "4": { "name": "punctuation.separator.property.axaml" },
+            "5": { "name": "entity.other.attribute-name.localname.xml" },
+            "6": { "name": "punctuation.separator.key-value.xml" }
+          }
+        },
+        {
+          "comment": "Attached properties such as Grid.Row or ToolTip.Tip",
+          "match": "\\b([-\\w]+)(\\.)([-\\w]+)\\s*(=)",
+          "captures": {
+            "1": { "name": "support.class.attached-property-owner.axaml" },
+            "2": { "name": "punctuation.separator.property.axaml" },
+            "3": { "name": "entity.other.attribute-name.localname.xml" },
+            "4": { "name": "punctuation.separator.key-value.xml" }
+          }
+        },
+        {
+          "match": "\\b([-\\w]+)\\s*(=)",
+          "captures": {
+            "1": { "name": "entity.other.attribute-name.localname.xml" },
+            "2": { "name": "punctuation.separator.key-value.xml" }
+          }
+        },
+        { "include": "#markup-extension-double-string" },
+        { "include": "#markup-extension-single-string" },
+        { "include": "#plain-double-string" },
+        { "include": "#single-string" }
+      ]
+    },
+    "markup-extension-double-string": {
+      "name": "meta.attribute-value.markup-extension.axaml",
+      "begin": "(\")(?=\\s*\\{(?!\\}))",
+      "beginCaptures": { "1": { "name": "punctuation.definition.string.begin.xml" } },
+      "end": "(\")",
+      "endCaptures": { "1": { "name": "punctuation.definition.string.end.xml" } },
+      "patterns": [{ "include": "#markup-extension" }]
+    },
+    "markup-extension-single-string": {
+      "name": "meta.attribute-value.markup-extension.axaml",
+      "begin": "(')(?=\\s*\\{(?!\\}))",
+      "beginCaptures": { "1": { "name": "punctuation.definition.string.begin.xml" } },
+      "end": "(')",
+      "endCaptures": { "1": { "name": "punctuation.definition.string.end.xml" } },
+      "patterns": [{ "include": "#markup-extension" }]
+    },
+    "markup-extension": {
+      "name": "meta.markup-extension.axaml",
+      "begin": "(\\{)\\s*(?:([-\\w]+)(:))?([\\w.]+)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.section.embedded.begin.axaml" },
+        "2": { "name": "entity.name.namespace.axaml" },
+        "3": { "name": "punctuation.separator.namespace.xml" },
+        "4": { "name": "entity.name.type.markup-extension.axaml" }
+      },
+      "end": "(\\})",
+      "endCaptures": {
+        "1": { "name": "punctuation.section.embedded.end.axaml" }
+      },
+      "patterns": [
+        { "include": "#markup-extension" },
+        {
+          "match": "([\\w.:()\\[\\]#$^]+)\\s*(=)",
+          "captures": {
+            "1": { "name": "variable.parameter.markup-extension.axaml" },
+            "2": { "name": "keyword.operator.assignment.axaml" }
+          }
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator.arguments.axaml"
+        },
+        {
+          "name": "string.quoted.single.axaml",
+          "begin": "'",
+          "end": "'"
+        },
+        {
+          "match": "\\b(True|False|true|false|OneWay|TwoWay|OneTime|OneWayToSource|Default|Self|TemplatedParent|FindAncestor|null|x:Null)\\b",
+          "name": "constant.language.axaml"
+        },
+        {
+          "match": "-?\\b\\d+(?:\\.\\d+)?\\b",
+          "name": "constant.numeric.axaml"
+        },
+        {
+          "match": "(?:([-\\w]+)(:))?([\\w]+(?:\\.[\\w]+)*)",
+          "captures": {
+            "1": { "name": "entity.name.namespace.axaml" },
+            "2": { "name": "punctuation.separator.namespace.xml" },
+            "3": { "name": "string.unquoted.markup-extension-argument.axaml" }
+          }
+        }
+      ]
+    },
+    "plain-double-string": {
+      "name": "string.quoted.double.xml",
+      "begin": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.xml" } },
+      "end": "\"",
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.xml" } },
+      "patterns": [
+        { "include": "#entity" },
+        { "include": "#escaped-brace" },
+        { "include": "#bare-ampersand" }
+      ]
+    },
+    "single-string": {
+      "name": "string.quoted.single.xml",
+      "begin": "'",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.xml" } },
+      "end": "'",
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.xml" } },
+      "patterns": [
+        { "include": "#entity" },
+        { "include": "#escaped-brace" },
+        { "include": "#bare-ampersand" }
+      ]
+    },
+    "escaped-brace": {
+      "comment": "A leading {} escapes a literal value that would otherwise be parsed as a markup extension",
+      "match": "^\\{\\}|(?<=[\"'])\\{\\}",
+      "name": "constant.character.escape.axaml"
+    },
+    "entity": {
+      "name": "constant.character.entity.xml",
+      "match": "(&)([:a-zA-Z_][:a-zA-Z0-9_.-]*|#[0-9]+|#x[0-9a-fA-F]+)(;)",
+      "captures": {
+        "1": { "name": "punctuation.definition.constant.xml" },
+        "3": { "name": "punctuation.definition.constant.xml" }
+      }
+    },
+    "bare-ampersand": {
+      "match": "&",
+      "name": "invalid.illegal.bad-ampersand.xml"
+    }
+  }
+}
