@@ -12,6 +12,7 @@ export type NonUiReason =
   | 'color'
   | 'mime type'
   | 'markup'
+  | 'geometry'
   | 'resource uri';
 
 const SQL = /^\s*(select\s+.+\s+from\b|insert\s+into\b|update\s+\w+\s+set\b|delete\s+from\b|create\s+(table|index|view)\b|alter\s+table\b|drop\s+(table|index)\b|with\s+\w+\s+as\s*\()/is;
@@ -25,6 +26,8 @@ const DATE_FORMAT = /^[yMdHhmsftzK\s\-/:.,'T]+$/;
 const COLOR = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const MIME = /^(application|text|image|audio|video|multipart|font)\/[\w.+-]+$/i;
 const MARKUP = /^\s*<[\w!?/][^>]*>/;
+/** Path mini-language (`M20 11H7.83l5.59-5.59…`, `F1 M0,0 L10,10 Z`), used for icons. */
+const GEOMETRY = /^(F[01]\s*)?[Mm][\s\d.,eE+\-MmLlHhVvCcSsQqTtAaZz]*$/;
 /** `MainWindow`, `user_name`, `app.settings.json`, `btnSave`, `SOME_CONSTANT`, `kebab-case-id`. */
 const IDENTIFIER_LIKE = /^[A-Za-z_][\w]*([.:\-/][\w]+)+$|^[a-z]+[A-Z]\w*$|^[A-Z][a-z0-9]+([A-Z][a-z0-9]*)+$|^\w*_\w*$|^[A-Z0-9_]{2,}$/;
 
@@ -54,6 +57,9 @@ export function nonUiReason(value: string): NonUiReason | undefined {
   }
   if (MARKUP.test(text)) {
     return 'markup';
+  }
+  if (GEOMETRY.test(text) && /^(F[01]\s*)?[Mm]\s*[-+.\d]/.test(text)) {
+    return 'geometry';
   }
   if (FORMAT_ONLY.test(text) || (!/\s/.test(text) && DATE_FORMAT.test(text) && /(yy|MM|dd|HH|mm|ss)/.test(text))) {
     return 'format string';

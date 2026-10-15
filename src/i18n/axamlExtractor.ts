@@ -86,8 +86,16 @@ function elementNameOf(tag: XmlStartTag): string | undefined {
   return attr ? decodeXmlEntities(attr.rawValue) : undefined;
 }
 
-/** Scans AXAML text for literal UI strings in localizable attributes, setters and element content. */
-export function scanAxaml(text: string, localizableAttributes: readonly string[] = DEFAULT_LOCALIZABLE_ATTRIBUTES): AxamlCandidate[] {
+/**
+ * Scans AXAML text for literal UI strings in localizable attributes, setters and element content.
+ * `extraAttributes` adds element-specific attributes, e.g. the `StyledProperty<string>` properties of a
+ * custom control (`<local:Badge Text="New">`).
+ */
+export function scanAxaml(
+  text: string,
+  localizableAttributes: readonly string[] = DEFAULT_LOCALIZABLE_ATTRIBUTES,
+  extraAttributes?: (elementName: string) => readonly string[] | undefined,
+): AxamlCandidate[] {
   const attributes = new Set(localizableAttributes);
   const candidates: AxamlCandidate[] = [];
   const stack: OpenElement[] = [];
@@ -109,8 +117,9 @@ export function scanAxaml(text: string, localizableAttributes: readonly string[]
       const elementName = elementNameOf(token);
 
       if (!designOnly) {
+        const extra = extraAttributes?.(token.name);
         for (const attr of token.attributes) {
-          if (!attributes.has(attr.name) || attr.quote === '') {
+          if ((!attributes.has(attr.name) && !extra?.includes(attr.name)) || attr.quote === '') {
             continue;
           }
           const { value, isMarkupExtension } = decodeAttributeValue(attr.rawValue);

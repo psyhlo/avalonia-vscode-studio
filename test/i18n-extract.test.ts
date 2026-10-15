@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { scanAxaml } from '../src/i18n/axamlExtractor';
 import { tokenizeCSharp } from '../src/i18n/csharpLexer';
 import { scanCSharp } from '../src/i18n/csharpExtractor';
+import { nonUiReason } from '../src/i18n/textHeuristics';
 import { fixture } from './helpers';
 
 describe('AXAML extraction', () => {
@@ -172,5 +173,14 @@ describe('C# extraction', () => {
   it('marks unknown contexts with natural-language text as low confidence and drops identifiers', () => {
     const found = values('void M() { var a = "Please wait while we load your data"; var b = "userSettings"; Foo("Bar"); }');
     assert.deepEqual(found, ['low:Please wait while we load your data']);
+  });
+});
+
+describe('UI text heuristics', () => {
+  it('recognizes icon geometry but not words starting with M', () => {
+    assert.equal(nonUiReason('M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z'), 'geometry');
+    assert.equal(nonUiReason('F1 M0,0 L10,10 Z'), 'geometry');
+    assert.equal(nonUiReason('Mac 2'), undefined);
+    assert.equal(nonUiReason('Merge'), undefined);
   });
 });

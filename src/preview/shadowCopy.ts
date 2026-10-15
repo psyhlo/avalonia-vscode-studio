@@ -34,11 +34,27 @@ export async function shadowCopy(source: string, destination: string): Promise<n
     if (targetStat && targetStat.size === sourceStat.size && Math.abs(targetStat.mtimeMs - sourceStat.mtimeMs) < 1) {
       continue;
     }
-    await fs.copyFile(from, to);
+    await copyWithRetry(from, to);
     await fs.utimes(to, sourceStat.atime, sourceStat.mtime);
     copied++;
   }
   return copied;
+}
+
+/** Windows reports EBUSY/EPERM for a short time after a process that loaded the file exits. */
+async function copyWithRetry(from: string, to: string, attempts = 8): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.copyFile(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (attempt >= attempts || (code !== 'EBUSY' && code !== 'EPERM' && code !== 'EACCES')) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 150 * attempt));
+    }
+  }
 }
 
 /** Maps a path inside `fromDir` to the same relative path inside `toDir`. */

@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:MvvmApp.Controls"
+             x:Class="MvvmApp.Views.Dashboard">
+    <Grid RowDefinitions="Auto,Auto,*" Margin="16">
+        <local:Badge Text="Hello badge" HorizontalAlignment="Left" />
+        <local:Gauge Grid.Row="1" Width="120" Height="80" Value="0.75" Margin="0,12" HorizontalAlignment="Left" />
+    </Grid>
+</UserControl>

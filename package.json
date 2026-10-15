@@ -27,7 +27,8 @@
   "main": "./dist/extension.js",
   "activationEvents": [
     "workspaceContains:**/*.axaml",
-    "workspaceContains:**/*.paml"
+    "workspaceContains:**/*.paml",
+    "workspaceContains:**/*.xaml"
   ],
   "capabilities": {
     "virtualWorkspaces": false,
@@ -245,6 +246,65 @@
         "title": "Refresh",
         "category": "Avalonia",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "avalonia.preview.cleanRebuild",
+        "title": "Clean & Rebuild Preview Host",
+        "category": "Avalonia",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "avalonia.preview.selectCulture",
+        "title": "Select Preview Language",
+        "category": "Avalonia",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "avalonia.i18n.scanActiveFile",
+        "title": "Scan Active File for Hard-coded Strings",
+        "category": "Avalonia",
+        "icon": "$(search)"
+      },
+      {
+        "command": "avalonia.controls.preview",
+        "title": "Preview Control in Isolation",
+        "category": "Avalonia",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "avalonia.controls.insert",
+        "title": "Insert into Active AXAML Editor",
+        "category": "Avalonia",
+        "icon": "$(add)"
+      },
+      {
+        "command": "avalonia.controls.goToDefinition",
+        "title": "Go to C# Definition",
+        "category": "Avalonia",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "avalonia.controls.goToTheme",
+        "title": "Go to Theme Style",
+        "category": "Avalonia",
+        "icon": "$(symbol-color)"
+      },
+      {
+        "command": "avalonia.controls.refresh",
+        "title": "Refresh Custom Controls",
+        "category": "Avalonia",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "avalonia.controls.reveal",
+        "title": "Reveal Source Location",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avalonia.settings.open",
+        "title": "Open Extension Settings UI",
+        "category": "Avalonia",
+        "icon": "$(gear)"
       }
     ],
     "submenus": [
@@ -306,18 +366,31 @@
         {
           "command": "avalonia.views.refresh",
           "when": "false"
+        },
+        {
+          "command": "avalonia.controls.reveal",
+          "when": "false"
+        },
+        {
+          "command": "avalonia.preview.cleanRebuild",
+          "when": "avalonia.hasAvaloniaProject"
         }
       ],
       "editor/title": [
         {
           "command": "avalonia.preview.openToSide",
-          "when": "resourceLangId == axaml",
+          "when": "resourceLangId == axaml || (resourceLangId == csharp && avalonia.activeEditorIsControl)",
           "group": "navigation@1"
         },
         {
           "command": "avalonia.navigation.toggleCodeBehind",
-          "when": "resourceLangId == axaml || resourceFilename =~ /\\.(axaml|paml)\\.cs$/",
+          "when": "resourceLangId == axaml || resourceFilename =~ /\\.(axaml|paml|xaml)\\.cs$/",
           "group": "navigation@2"
+        },
+        {
+          "command": "avalonia.i18n.extractStrings",
+          "when": "resourceLangId == axaml || (resourceLangId == csharp && avalonia.hasAvaloniaProject)",
+          "group": "navigation@3"
         }
       ],
       "editor/context": [
@@ -407,17 +480,32 @@
       ],
       "view/title": [
         {
+          "command": "avalonia.settings.open",
+          "when": "view == avalonia.home",
+          "group": "navigation@1"
+        },
+        {
+          "command": "avalonia.views.refresh",
+          "when": "view == avalonia.home || view == avalonia.projects || view == avalonia.localization",
+          "group": "navigation@9"
+        },
+        {
           "command": "avalonia.project.create",
           "when": "view == avalonia.projects",
           "group": "navigation@1"
         },
         {
-          "command": "avalonia.views.refresh",
-          "when": "view == avalonia.projects || view == avalonia.localization || view == avalonia.home",
+          "command": "avalonia.controls.refresh",
+          "when": "view == avalonia.customControls",
           "group": "navigation@9"
         },
         {
-          "command": "avalonia.i18n.extractStrings",
+          "command": "avalonia.item.newTemplatedControl",
+          "when": "view == avalonia.customControls",
+          "group": "navigation@1"
+        },
+        {
+          "command": "avalonia.i18n.scanActiveFile",
           "when": "view == avalonia.localization",
           "group": "navigation@1"
         },
@@ -487,6 +575,41 @@
           "command": "avalonia.i18n.openTranslationManager",
           "when": "view == avalonia.localization && viewItem == avaloniaLocalization.project",
           "group": "inline@3"
+        },
+        {
+          "command": "avalonia.controls.preview",
+          "when": "view == avalonia.customControls && viewItem =~ /^avaloniaControl/",
+          "group": "inline@1"
+        },
+        {
+          "command": "avalonia.controls.insert",
+          "when": "view == avalonia.customControls && viewItem =~ /^avaloniaControl/",
+          "group": "inline@2"
+        },
+        {
+          "command": "avalonia.controls.goToDefinition",
+          "when": "view == avalonia.customControls && viewItem =~ /^avaloniaControl/",
+          "group": "inline@3"
+        },
+        {
+          "command": "avalonia.controls.preview",
+          "when": "view == avalonia.customControls && viewItem =~ /^avaloniaControl/",
+          "group": "1_control@1"
+        },
+        {
+          "command": "avalonia.controls.insert",
+          "when": "view == avalonia.customControls && viewItem =~ /^avaloniaControl/",
+          "group": "1_control@2"
+        },
+        {
+          "command": "avalonia.controls.goToDefinition",
+          "when": "view == avalonia.customControls && viewItem =~ /^avaloniaControl/",
+          "group": "2_navigate@1"
+        },
+        {
+          "command": "avalonia.controls.goToTheme",
+          "when": "view == avalonia.customControls && viewItem =~ /^avaloniaControl/",
+          "group": "2_navigate@2"
         }
       ]
     },
@@ -500,7 +623,7 @@
       {
         "command": "avalonia.navigation.toggleCodeBehind",
         "key": "alt+o",
-        "when": "editorTextFocus && (editorLangId == axaml || resourceFilename =~ /\\.(axaml|paml)\\.cs$/)"
+        "when": "editorTextFocus && (editorLangId == axaml || resourceFilename =~ /\\.(axaml|paml|xaml)\\.cs$/)"
       }
     ],
     "configuration": [
@@ -586,6 +709,36 @@
             "type": "boolean",
             "default": true,
             "description": "Open the primary file after creating a new Avalonia item."
+          },
+          "avalonia.mvvm.framework": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "CommunityToolkit",
+              "ReactiveUI",
+              "Plain"
+            ],
+            "default": "auto",
+            "enumDescriptions": [
+              "Detect from the project (packages and ViewModelBase).",
+              "CommunityToolkit.Mvvm ([ObservableProperty], [RelayCommand]).",
+              "ReactiveUI (ReactiveObject, ReactiveCommand).",
+              "Plain INotifyPropertyChanged."
+            ],
+            "description": "MVVM framework used for generated ViewModels."
+          },
+          "avalonia.items.namespaceStrategy": {
+            "type": "string",
+            "enum": [
+              "folder",
+              "root"
+            ],
+            "default": "folder",
+            "enumDescriptions": [
+              "Root namespace plus the folder path (Visual Studio convention).",
+              "Always the project root namespace."
+            ],
+            "description": "Namespace of new items."
           }
         }
       },
@@ -628,6 +781,51 @@
             ],
             "default": "Default",
             "description": "Initial theme variant used by the previewer."
+          },
+          "avalonia.preview.autoBuildOnSave": {
+            "type": "boolean",
+            "default": true,
+            "description": "Rebuild in the background when a C# file of the previewed project is saved, then reload the preview (the current preview stays visible while compiling)."
+          },
+          "avalonia.preview.wireframeFallback": {
+            "type": "boolean",
+            "default": true,
+            "description": "Draw custom controls that cannot be created (build errors, constructor arguments, runtime exceptions) as wireframe placeholders instead of failing the whole preview."
+          },
+          "avalonia.preview.transportPort": {
+            "type": "number",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "Local TCP port used to talk to the designer host. 0 picks a free port."
+          },
+          "avalonia.preview.globalResources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Project-relative `.axaml` files (ResourceDictionary or Styles) always merged into the preview, e.g. `Themes/Generic.axaml`. ControlTheme files of custom controls that App.axaml does not merge are added automatically."
+          },
+          "avalonia.preview.themeFamily": {
+            "type": "string",
+            "enum": [
+              "Fluent",
+              "Simple",
+              "HighContrast"
+            ],
+            "default": "Fluent",
+            "enumDescriptions": [
+              "The application theme (usually FluentTheme).",
+              "Avalonia Simple theme (requires the Avalonia.Themes.Simple package).",
+              "Fluent dark with a high-contrast palette."
+            ],
+            "description": "Theme family used by the previewer."
+          },
+          "avalonia.preview.defaultCulture": {
+            "type": "string",
+            "default": "",
+            "description": "Language shown by the previewer (e.g. bg-BG). Empty shows the default resources."
           }
         }
       },
@@ -724,6 +922,22 @@
             "type": "boolean",
             "default": true,
             "description": "Show the default-language text as an inlay hint next to localization resource keys."
+          },
+          "avalonia.i18n.ignoredTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "description": "Types whose methods and constructors never receive UI text (e.g. AuditLog, Telemetry). Strings passed to them are not extracted."
+          },
+          "avalonia.i18n.ignoredAttributes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "description": "Attributes whose arguments are never extracted, even validation messages (e.g. Display, Required)."
           }
         }
       },
@@ -751,29 +965,35 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "avalonia",
-          "title": "Avalonia",
+          "id": "avalonia-explorer",
+          "title": "Avalonia Control Center",
           "icon": "media/avalonia.svg"
         }
       ]
     },
     "views": {
-      "avalonia": [
+      "avalonia-explorer": [
         {
           "type": "webview",
           "id": "avalonia.home",
-          "name": "Home",
+          "name": "Quick Actions & Project",
+          "icon": "media/avalonia.svg"
+        },
+        {
+          "id": "avalonia.customControls",
+          "name": "Discovered Custom Controls",
+          "icon": "media/avalonia.svg"
+        },
+        {
+          "id": "avalonia.localization",
+          "name": "Localization (i18n) Overview",
           "icon": "media/avalonia.svg"
         },
         {
           "id": "avalonia.projects",
           "name": "Projects",
-          "icon": "media/avalonia.svg"
-        },
-        {
-          "id": "avalonia.localization",
-          "name": "Localization",
-          "icon": "media/avalonia.svg"
+          "icon": "media/avalonia.svg",
+          "visibility": "collapsed"
         }
       ]
     },
@@ -787,6 +1007,11 @@
         "view": "avalonia.localization",
         "contents": "Open an Avalonia project to manage its translations.",
         "when": "!avalonia.hasAvaloniaProject"
+      },
+      {
+        "view": "avalonia.customControls",
+        "contents": "No custom controls found in the workspace.\nCustom controls are C# classes deriving from Control, TemplatedControl, UserControl, Panel, ContentControl or ItemsControl.\n[New TemplatedControl](command:avalonia.item.newTemplatedControl)",
+        "when": "avalonia.customControlCount == 0"
       }
     ]
   },

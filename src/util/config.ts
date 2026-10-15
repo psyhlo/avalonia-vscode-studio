@@ -77,6 +77,22 @@ export const config = {
     return this.section(scope).get<string[]>('i18n.ignoredInvocations', []);
   },
 
+  i18nIgnoredTypes(scope?: vscode.Uri): string[] {
+    return this.section(scope).get<string[]>('i18n.ignoredTypes', []);
+  },
+
+  i18nIgnoredAttributes(scope?: vscode.Uri): string[] {
+    return this.section(scope).get<string[]>('i18n.ignoredAttributes', []);
+  },
+
+  mvvmFramework(scope?: vscode.Uri): 'auto' | 'CommunityToolkit' | 'ReactiveUI' | 'Plain' {
+    return this.section(scope).get<'auto' | 'CommunityToolkit' | 'ReactiveUI' | 'Plain'>('mvvm.framework', 'auto');
+  },
+
+  namespaceStrategy(scope?: vscode.Uri): 'folder' | 'root' {
+    return this.section(scope).get<'folder' | 'root'>('items.namespaceStrategy', 'folder');
+  },
+
   translationEndpoint(): string {
     return this.section().get<string>('i18n.translation.endpoint', '').trim();
   },

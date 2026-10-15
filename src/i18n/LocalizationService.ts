@@ -22,6 +22,7 @@ import { cultureFromFileName } from './cultures';
 import { findUsages } from './refactor';
 import { createResx, generateDesigner, parseDesigner, parseResx, removeResxEntry, renameResxEntry, setResxValue } from './resx';
 import type { LocalizationFormat, LocalizationTarget } from './types';
+import { APP_MARKUP_GLOB, MARKUP_AND_CSHARP_GLOB } from '../constants';
 
 const EXCLUDE = '**/{bin,obj,node_modules,.git,.vs}/**';
 export const LOCALIZER_CLASS = 'Localizer';
@@ -258,7 +259,7 @@ export class LocalizationService implements vscode.Disposable {
   }
 
   private async registerDictionary(project: AvaloniaProject, source: string): Promise<void> {
-    const [app] = await vscode.workspace.findFiles(new vscode.RelativePattern(project.dirUri, '**/App.axaml'), EXCLUDE, 1);
+    const [app] = await vscode.workspace.findFiles(new vscode.RelativePattern(project.dirUri, APP_MARKUP_GLOB), EXCLUDE, 1);
     if (!app) {
       void vscode.window.showWarningMessage(`No App.axaml found in ${project.name}. Merge <ResourceInclude Source="${source}" /> into your application resources.`);
       return;
@@ -393,7 +394,7 @@ export class LocalizationService implements vscode.Disposable {
   /** Finds references to resource keys across the project's AXAML and C# files. */
   async findUsages(set: LocalizationSet): Promise<Map<string, UsageLocation[]>> {
     const result = new Map<string, UsageLocation[]>();
-    const files = await vscode.workspace.findFiles(new vscode.RelativePattern(set.project.dirUri, '**/*.{axaml,cs}'), EXCLUDE, 5000);
+    const files = await vscode.workspace.findFiles(new vscode.RelativePattern(set.project.dirUri, MARKUP_AND_CSHARP_GLOB), EXCLUDE, 5000);
     const own = new Set(set.files.map((f) => f.uri.toString()));
     for (const file of files) {
       if (own.has(file.toString()) || /\.Designer\.cs$/i.test(file.path) || path.posix.basename(file.path) === `${LOCALIZER_CLASS}.cs`) {

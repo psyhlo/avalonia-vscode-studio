@@ -58,6 +58,12 @@ export interface CSharpScanOptions {
   readonly ignoredInvocations?: readonly string[];
   /** Treat string fields/properties as UI-bound (file lives in a ViewModels folder). */
   readonly isViewModelFile?: boolean;
+  /** Extra property names that hold UI text, e.g. string properties of custom controls. */
+  readonly uiProperties?: readonly string[];
+  /** Types whose methods/constructors never receive UI text (user exclusion rules), e.g. `AuditLog`. */
+  readonly ignoredTypes?: readonly string[];
+  /** Attributes whose arguments are never extracted, even ErrorMessage/Display (user exclusion rules). */
+  readonly ignoredAttributes?: readonly string[];
 }
 
 export const DEFAULT_IGNORED_INVOCATIONS = ['Console.*', 'Debug.*', 'Trace.*', '*.Log*', 'Log.*', 'Logger.*', '_logger.*', 'logger.*'];
@@ -75,7 +81,7 @@ const UI_METHODS = new Set([
   'Notify', 'Alert', 'Confirm', 'ConfirmAsync', 'GetMessageBoxStandard', 'GetMessageBoxCustom', 'SetTip', 'AddError',
   'ShowToast', 'Toast',
 ]);
-const UI_TYPES = new Set(['Notification', 'ValidationResult', 'DataValidationException', 'ValidationException', 'MessageBoxStandardParams']);
+const UI_TYPES = new Set(['Notification', 'ValidationResult', 'DataValidationException', 'ValidationException', 'MessageBoxStandardParams', 'FormattedText']);
 const UI_EXCEPTIONS = new Set(['DataValidationException', 'ValidationException']);
 
 const NON_UI_METHODS = new Set([
@@ -364,6 +370,10 @@ function classify(
     if (confidence === 'low' && !looksLikeNaturalLanguage(literalText, true)) {
       return exclude('not natural language');
     }
+    // A single character ("D" as a search seed, "X" as a glyph) is offered but not preselected.
+    if ([...literalText.trim()].length === 1) {
+      confidence = 'low';
+    }
     return { kind: 'include', confidence, reason, member, target };
   };
 
@@ -397,6 +407,9 @@ function classify(
     // resource-based counterpart (ErrorMessageResourceName, Display.ResourceType) can be localized.
     if (outer >= 0 && attributeOpeners.has(outer) && tokens[outer].text === '[') {
       const attributeName = calleeBefore(tokens, opener).segments.pop()?.replace(/Attribute$/, '') ?? '';
+      if (options.ignoredAttributes?.some((a) => a.replace(/Attribute$/, '') === attributeName)) {
+        return exclude(`ignored attribute [${attributeName}]`);
+      }
       const named = prev?.text === '=' && prev2?.kind === 'identifier' ? prev2.text : undefined;
       const localizable =
         named !== undefined &&
@@ -433,6 +446,9 @@ function classify(
     if (chain && ignored.some((pattern) => pattern.test(chain))) {
       return exclude(`ignored invocation ${chain}`);
     }
+    if (options.ignoredTypes?.length && callee.segments.some((segment) => options.ignoredTypes!.includes(segment))) {
+      return exclude(`ignored type (${chain})`);
+    }
     if (LOG_METHODS.has(last) && callee.segments.slice(0, -1).some((segment) => /log/i.test(segment))) {
       return exclude(`logging (${chain})`);
     }
@@ -462,7 +478,7 @@ function classify(
       const member = prev2.text;
       const beforeMember = tokens[index - 3];
       const target = beforeMember?.text === '.' || beforeMember?.text === '?.' ? tokens[index - 4]?.text : undefined;
-      if (UI_PROPERTIES.has(member) || UI_PROPERTY_SUFFIX.test(member)) {
+      if (UI_PROPERTIES.has(member) || UI_PROPERTY_SUFFIX.test(member) || options.uiProperties?.includes(member)) {
         return include('high', `assignment to ${member}`, member, target === 'this' ? undefined : target);
       }
       const declaredString = beforeMember?.text === 'string' || beforeMember?.text === 'String' || (beforeMember?.text === '?' && tokens[index - 4]?.text === 'string');

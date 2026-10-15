@@ -103,7 +103,22 @@ export interface HomeState {
   /** Commands that are still pending a later phase. */
   readonly pending: readonly string[];
   readonly trusted: boolean;
+  /** Executable projects for the startup project dropdown. */
+  readonly projects: readonly { readonly id: string; readonly name: string; readonly platform: string }[];
+  readonly startupId?: string;
+  readonly host: { readonly status: 'idle' | 'compiling' | 'ready' | 'error'; readonly message?: string };
+  readonly preview: {
+    readonly themeFamily: 'Fluent' | 'Simple' | 'HighContrast';
+    /** Some Avalonia project references Avalonia.Themes.Simple (the Simple family can be previewed). */
+    readonly simpleAvailable: boolean;
+    readonly culture: string;
+    readonly cultures: readonly { readonly value: string; readonly label: string }[];
+  };
 }
 
 export type HostToHome = { readonly type: 'state'; readonly state: HomeState };
-export type HomeToHost = { readonly type: 'ready' } | { readonly type: 'command'; readonly command: string };
+export type HomeToHost =
+  | { readonly type: 'ready' }
+  | { readonly type: 'command'; readonly command: string }
+  | { readonly type: 'selectStartup'; readonly id: string }
+  | { readonly type: 'previewSettings'; readonly themeFamily?: 'Fluent' | 'Simple' | 'HighContrast'; readonly culture?: string };

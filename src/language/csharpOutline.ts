@@ -5,7 +5,7 @@ import { tokenizeCSharp, type Token } from '../i18n/csharpLexer';
 
 export interface MemberInfo {
   readonly name: string;
-  readonly kind: 'property' | 'command' | 'method' | 'avaloniaProperty' | 'event' | 'field';
+  readonly kind: 'property' | 'command' | 'method' | 'avaloniaProperty' | 'event' | 'field' | 'constructor';
   /** Declared type (as written), if known. */
   readonly type?: string;
   /** Offset of the name in the source. */
@@ -13,6 +13,10 @@ export interface MemberInfo {
   /** For methods: parameter list as written, e.g. `object? sender, RoutedEventArgs e`. */
   readonly parameters?: string;
   readonly isPublic: boolean;
+  readonly isStatic?: boolean;
+  readonly isOverride?: boolean;
+  /** For Avalonia properties: how it was registered. */
+  readonly propertyKind?: 'styled' | 'direct' | 'attached';
 }
 
 export interface ClassInfo {
@@ -174,9 +178,34 @@ export function outlineCSharp(source: string): ClassInfo[] {
       continue;
     }
 
-    // Avalonia property registrations: AvaloniaProperty.Register<Owner, T>(nameof(Foo)) / ("Foo")
+    // Avalonia property registrations: AvaloniaProperty.Register<Owner, T>(nameof(Foo)) / ("Foo"),
+    // RegisterDirect<Owner, T>(…), RegisterAttached<Owner, Host, T>(…). The value type is the last type argument.
     if (t.kind === 'identifier' && /^Register(Attached|Direct)?$/.test(t.text) && tokens[i - 1]?.text === '.') {
       let j = i + 1;
+      const typeArgs: string[] = [];
+      if (tokens[j]?.text === '<') {
+        let level = 0;
+        let current = '';
+        for (; j < tokens.length; j++) {
+          const x = tokens[j].text;
+          if (x === '<') {
+            level++;
+            if (level === 1) continue;
+          } else if (x === '>') {
+            level--;
+            if (level === 0) {
+              typeArgs.push(current);
+              j++;
+              break;
+            }
+          } else if (x === ',' && level === 1) {
+            typeArgs.push(current);
+            current = '';
+            continue;
+          }
+          current += x;
+        }
+      }
       while (j < tokens.length && tokens[j].text !== '(') j++;
       const arg = tokens[j + 1];
       let name: string | undefined;
@@ -186,7 +215,14 @@ export function outlineCSharp(source: string): ClassInfo[] {
         name = arg.text.replace(/^@?"|"$/g, '');
       }
       if (name) {
-        owner.info.members.push({ name, kind: 'avaloniaProperty', offset: arg.start, isPublic: true });
+        owner.info.members.push({
+          name,
+          kind: 'avaloniaProperty',
+          type: typeArgs.length > 0 ? typeArgs[typeArgs.length - 1] : undefined,
+          offset: arg.start,
+          isPublic: true,
+          propertyKind: t.text === 'RegisterDirect' ? 'direct' : t.text === 'RegisterAttached' ? 'attached' : 'styled',
+        });
       }
       continue;
     }
@@ -199,9 +235,13 @@ export function outlineCSharp(source: string): ClassInfo[] {
     let j = i;
     let isPublic = false;
     let isEvent = false;
+    let isStatic = false;
+    let isOverride = false;
     while (j < tokens.length && tokens[j].kind === 'identifier' && MODIFIERS.has(tokens[j].text)) {
       if (tokens[j].text === 'public' || tokens[j].text === 'internal') isPublic = true;
       if (tokens[j].text === 'event') isEvent = true;
+      if (tokens[j].text === 'static') isStatic = true;
+      if (tokens[j].text === 'override') isOverride = true;
       j++;
     }
     // The member name is the identifier right before the first `;`, `=`, `{`, `(`, `=>` or `,` at
@@ -217,6 +257,20 @@ export function outlineCSharp(source: string): ClassInfo[] {
     }
     j--; // the name
     const nameToken = tokens[j];
+    // Constructors have no type: `public Badge(…)`.
+    if (nameToken && j === typeStart && nameToken.text === owner.info.name && tokens[j + 1]?.text === '(') {
+      let k = j + 2;
+      let parens = 1;
+      while (k < tokens.length && parens > 0) {
+        if (tokens[k].text === '(') parens++;
+        else if (tokens[k].text === ')') parens--;
+        k++;
+      }
+      const parameters = source.slice(tokens[j + 1].end, tokens[k - 1].start).trim();
+      owner.info.members.push({ name: nameToken.text, kind: 'constructor', offset: nameToken.start, parameters, isPublic, isStatic });
+      pendingAttributes = [];
+      continue;
+    }
     if (!nameToken || nameToken.kind !== 'identifier' || j <= typeStart) {
       pendingAttributes = [];
       continue;
@@ -241,7 +295,7 @@ export function outlineCSharp(source: string): ClassInfo[] {
         k++;
       }
       const parameters = source.slice(start, tokens[k - 1].start).trim();
-      owner.info.members.push({ name: nameToken.text, kind: 'method', type, offset: nameToken.start, parameters, isPublic });
+      owner.info.members.push({ name: nameToken.text, kind: 'method', type, offset: nameToken.start, parameters, isPublic, isStatic, isOverride });
       if (attrs.includes('RelayCommand')) {
         owner.info.members.push({ name: relayCommandName(nameToken.text), kind: 'command', type: 'IRelayCommand', offset: nameToken.start, isPublic: true });
       }
@@ -249,7 +303,7 @@ export function outlineCSharp(source: string): ClassInfo[] {
       if (attrs.includes('ObservableProperty')) {
         owner.info.members.push({ name: observablePropertyName(nameToken.text), kind: 'property', type, offset: nameToken.start, isPublic: true });
       } else {
-        owner.info.members.push({ name: nameToken.text, kind: 'field', type, offset: nameToken.start, isPublic });
+        owner.info.members.push({ name: nameToken.text, kind: 'field', type, offset: nameToken.start, isPublic, isStatic });
       }
     }
   }

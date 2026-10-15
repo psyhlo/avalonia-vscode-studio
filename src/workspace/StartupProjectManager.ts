@@ -58,6 +58,19 @@ export class StartupProjectManager implements vscode.Disposable {
     return this.current;
   }
 
+  /** Executable Avalonia projects that can be selected as startup project. */
+  get executableProjects(): readonly AvaloniaProject[] {
+    return this.candidates;
+  }
+
+  /** Selects a startup project by its project file URI (used by the sidebar dropdown). */
+  async selectByUri(uri: string): Promise<void> {
+    const project = this.candidates.find((p) => p.uri.toString() === uri);
+    if (project) {
+      await this.setProject(project);
+    }
+  }
+
   get targetFramework(): string | undefined {
     if (!this.current) {
       return undefined;
@@ -213,7 +226,7 @@ export class StartupProjectManager implements vscode.Disposable {
       this.frameworkItem.hide();
       return;
     }
-    this.projectItem.text = `${PLATFORM_ICONS[platformOf(framework ?? '')]} ${project.name}`;
+    this.projectItem.text = `$(flame) Avalonia: ${project.name}`;
     this.projectItem.tooltip = new vscode.MarkdownString(
       `**Avalonia startup project**\n\n${displayPath(project.uri)}` +
         (project.avaloniaVersion ? `\n\nAvalonia ${project.avaloniaVersion}` : '') +

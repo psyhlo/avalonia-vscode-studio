@@ -1,0 +1,13 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:MvvmApp.Controls">
+    <ControlTheme x:Key="{x:Type controls:Badge}" TargetType="controls:Badge">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="#6A5ACD" CornerRadius="10" Padding="10,3">
+                    <TextBlock Text="{TemplateBinding Text}" Foreground="White" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

@@ -258,7 +258,9 @@ export function evaluateProject(projectName: string, project: MsBuildDocument, i
   const outputType = property('OutputType');
   const isAvalonia =
     (sdk?.toLowerCase().includes('avalonia') ?? false) ||
-    [...packages.keys()].some((id) => id === 'avalonia' || id.startsWith('avalonia.'));
+    [...packages.keys()].some((id) => id === 'avalonia' || id.startsWith('avalonia.')) ||
+    // Building against Avalonia sources (e.g. the samples in the Avalonia repository).
+    project.projectReferences.some((include) => /(^|[\\/])avalonia(\.[\w.]+)?\.csproj$/i.test(include.trim()));
   const isExecutable =
     (outputType !== undefined && /^(win)?exe$/i.test(outputType)) ||
     targetFrameworks.some((tfm) => /-(android|ios|browser|maccatalyst|tvos)/i.test(tfm)) ||

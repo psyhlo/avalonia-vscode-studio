@@ -86,6 +86,11 @@ describe('preview XAML transforms', () => {
     assert.match(transformForPreview(styles, { theme: 'Dark' }), /<Design\.PreviewWith><ThemeVariantScope RequestedThemeVariant="Dark"><Panel [^>]+><Border Padding="20"\/><\/Panel><\/ThemeVariantScope><\/Design\.PreviewWith>/);
   });
 
+  it('leaves roots whose content is not a single control unwrapped', () => {
+    const tabbed = '<TabbedPage xmlns="https://github.com/avaloniaui"><ContentPage Header="A"/><ContentPage Header="B"/></TabbedPage>';
+    assert.equal(transformForPreview(tabbed, { theme: 'Dark', wrapContent: false }), tabbed);
+  });
+
   it('substitutes resource references with translations for the culture preview', () => {
     const xaml = '<StackPanel><TextBlock Text="{x:Static lang:Strings.Greeting}"/><TextBlock Text="{DynamicResource Farewell}"/><Border Background="{DynamicResource Accent}"/><TextBlock Text="{x:Static lang:Strings.Brace}"/></StackPanel>';
     const translations = new Map([['Greeting', 'Здравей & добре дошъл'], ['Farewell', 'Довиждане'], ['Brace', '{curly}']]);

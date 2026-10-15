@@ -30,6 +30,8 @@ export interface DesignerLaunchOptions {
   readonly startTimeoutMs?: number;
   /** Render DPI; 96 × devicePixelRatio gives crisp frames on high-DPI screens. */
   readonly dpi?: number;
+  /** Local TCP port for the designer transport; 0 picks a free port. */
+  readonly port?: number;
 }
 
 export interface DesignerSessionEvents {
@@ -137,7 +139,7 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
       });
       this.server = server;
       server.on('error', (error) => fail(error));
-      server.listen(0, '127.0.0.1', () => {
+      server.listen(this.options.port ?? 0, '127.0.0.1', () => {
         const address = server.address() as net.AddressInfo;
         const args = [
           'exec',
@@ -196,6 +198,23 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
     if (this.socket && !this.socket.destroyed) {
       this.socket.write(message);
     }
+  }
+
+  /** Disposes and resolves once the host process has exited (so its files are no longer locked). */
+  async disposeAndWait(timeoutMs = 5000): Promise<void> {
+    const child = this.process;
+    const exited =
+      child && child.exitCode === null
+        ? new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, timeoutMs);
+            child.once('exit', () => {
+              clearTimeout(timer);
+              resolve();
+            });
+          })
+        : Promise.resolve();
+    this.dispose();
+    await exited;
   }
 
   dispose(): void {

@@ -96,6 +96,16 @@ describe('msbuild: evaluation rules', () => {
   it('treats non-Avalonia projects as such', () => {
     const model = evaluateProject('Lib', project('<ItemGroup><PackageReference Include="Newtonsoft.Json" Version="13.0.3" /></ItemGroup>'));
     assert.equal(model.isAvalonia, false);
+    const refsLib = evaluateProject('Lib', project('<ItemGroup><ProjectReference Include="..\\AvaloniaHelpers\\AvaloniaHelpers.csproj" /></ItemGroup>'));
+    assert.equal(refsLib.isAvalonia, false);
+  });
+
+  it('recognizes projects built against Avalonia sources', () => {
+    const model = evaluateProject(
+      'ControlCatalog',
+      project('<ItemGroup><ProjectReference Include="..\\..\\packages\\Avalonia\\Avalonia.csproj" /><ProjectReference Include="../../src/Avalonia.Themes.Fluent/Avalonia.Themes.Fluent.csproj" /></ItemGroup>'),
+    );
+    assert.equal(model.isAvalonia, true);
     assert.equal(model.avaloniaVersion, undefined);
   });
 

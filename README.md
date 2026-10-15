@@ -34,13 +34,48 @@ Commands for later phases are already declared in the manifest. Until their phas
 
 Building, running and adding packages require a trusted workspace.
 
-## Sidebar (Activity Bar)
+## Avalonia Control Center (Activity Bar)
 
-The Avalonia icon in the Activity Bar opens three views:
+The **Avalonia Control Center** icon (`avalonia-explorer`) opens four panels:
 
-- **Home**: startup project card with Run / Build / framework buttons; one-click tiles to create projects and items, open the preview, toggle code-behind, open the Translation Studio, extract strings and add languages; a per-language "missing translations" summary; tools (DevTools, file nesting, auto-translate, log).
-- **Projects**: every Avalonia project with its target frameworks and packages. Inline Run / Build / Set as startup; context menu for extraction, translations and DevTools.
-- **Localization**: languages per project with missing counts; click a language to open the Translation Studio filtered to what is missing.
+- **Quick Actions & Project**:
+  - a preview-host status badge (Idle / Compiling / Ready / Error; click it in the error state for the log)
+  - dropdowns for the startup project, preview theme (Fluent / Simple / High contrast) and preview language
+  - Run / Build
+  - action cards: Live Preview, Extract Strings, Translations, New Window / UserControl / TemplatedControl, Clean & Rebuild Preview Host, Code-behind, ViewModel
+  - a localization summary
+- **Discovered Custom Controls**: every C# class deriving (directly or through your own base classes) from Control, TemplatedControl, UserControl, Panel, ContentControl or ItemsControl, grouped by namespace.
+  - Expanding a control shows its `StyledProperty` / `DirectProperty` / `AttachedProperty`, a `Render()` override, and its ControlTheme/Style.
+  - Warnings flag a TemplatedControl with no theme (it renders 0×0), a theme not merged in App.axaml, and constructors that need DI.
+  - Inline actions: **Preview in isolation** (eye), **Insert into the active AXAML editor** (plus; adds `xmlns:local`) and **Go to definition**.
+- **Localization (i18n) Overview**: progress per language (`bg-BG: 92% [4 missing]`), scan the active file, open the Translation Studio.
+- **Projects**: projects, target frameworks and packages, with Run / Build / Set as startup.
+
+**Settings UI** (`Avalonia: Open Extension Settings UI`, the gear in the sidebar or the status bar): tabs for the Previewer, Localization (including visual tag lists for C# exclusion rules) and Code Generation & MVVM.
+- It edits User or Workspace settings and stays in sync with `settings.json`.
+- Field metadata comes from the extension manifest, so the UI always matches the real settings.
+
+**Status bar:** `$(flame) Avalonia: <project>` (switch target), `$(globe) i18n: <culture>` (switch the preview language; also shows when the host is compiling or failed), and `$(gear) Avalonia Settings`.
+
+**Editor title bar:** live preview (for `.axaml`, and for `.cs` files declaring a custom control), the code-behind toggle, and "extract strings from this file".
+
+## Custom-control-aware previewer
+
+- **Theme auto-resolution:** ControlTheme/Style files that target your controls but are not merged by App.axaml are injected into the preview. A TemplatedControl therefore renders instead of being invisible; the tree warns that it will be invisible at runtime until merged.
+- **Wireframe fallback** (`avalonia.preview.wireframeFallback`):
+  - **What becomes a wireframe:** controls that cannot be created are drawn as dashed placeholders showing their name, bounds (Width × Height, Margin, Padding), bound properties and the reason. They keep their Grid/Dock/Canvas placement. This covers:
+    - controls without a public parameterless constructor (DI)
+    - controls named in a designer exception (the preview retries automatically)
+    - controls in files with C# build errors
+  - **On a build failure,** the preview keeps rendering the last successful build. A badge lists each wireframe and jumps to its `.cs` line.
+- **Background builds** (`avalonia.preview.autoBuildOnSave`): saving C# rebuilds incrementally while the current preview stays up, because the designer runs from a shadow copy. A fixed build reloads automatically.
+- **Isolated preview:** preview a `.cs` control without any AXAML. The previewer generates a host with the control, sample text for its string properties, and its theme.
+- **Inspector overlay** (toolbar): outlines and names every custom control, with its property values in a tooltip.
+- **Theme families:**
+  - **Fluent:** the app's own theme.
+  - **Simple:** Avalonia's Simple theme, when the project references `Avalonia.Themes.Simple`.
+  - **High contrast:** a high-contrast Fluent palette, since Avalonia 12 has no built-in high-contrast variant.
+- **More settings:** global preview resources (`avalonia.preview.globalResources`) and the transport port (`avalonia.preview.transportPort`).
 
 ## Language intelligence (Phase 5)
 
@@ -94,6 +129,8 @@ The AXAML features are driven by a schema generated from the real Avalonia assem
   - **AXAML:** `Text`, `Content`, `Header`, `Title`, `Watermark`, `PlaceholderText`, `ToolTip.Tip`… and element text such as `<Button>Save</Button>`. Bindings, resources, `{}` escapes and URIs are ignored, as are `Design.*` blocks and names.
   - **C#:** a lexer plus context analysis picks up UI property assignments, dialogs/notifications, `[Required(ErrorMessage = …)]` / `[Display(Name = …)]`, and ViewModel fields and properties (including `[ObservableProperty]` partial properties). Interpolated strings become `string.Format`.
   - **Never extracted:** `Console`/`Debug`/`Trace`, `ILogger`/Serilog/NLog calls, exceptions, `nameof`, `const`, comparisons, switch labels, indexer keys, paths, URLs, SQL, regexes and non-UI attributes.
+  - Your own rules come from the Settings UI: ignored invocations, ignored types (e.g. `AuditLog`) and ignored attributes.
+  - String `StyledProperty`s of your custom controls (`<local:Badge Text="New">`, `badge.Caption = "…"`) and `new FormattedText("…")` in `Render()` are extracted as UI text.
 - **Two formats** (`avalonia.i18n.format`):
   - **resx**: `Lang/Strings.resx`, plus a generated `Strings.Designer.cs` and csproj generator items. AXAML uses `{x:Static lang:Strings.Key}` and C# uses `Strings.Key`. Attribute arguments become `ErrorMessageResourceType`/`ResourceType` pairs.
   - **axaml**: `Lang/Strings.axaml` merged into `App.axaml`, plus a generated `Localizer` with `Localizer.SetLanguage("bg-BG")` for runtime switching. AXAML uses `{DynamicResource Key}` and C# uses `Localizer.Get("Key")`.
@@ -141,6 +178,7 @@ The unit test fixtures in `test/fixtures` are unmodified output of `dotnet new a
 │   │   ├── ItemGenerator.ts      "New Avalonia Item" flow
 │   │   ├── templateHelp.ts       parses `dotnet new <template> --help`
 │   │   └── ProjectWizard.ts      "Create New Project" flow
+│   ├── controls/                 controlAnalysis (pure), CustomControlRegistry (custom C# control discovery)
 │   ├── language/                 schema, axamlContext, csharpOutline, colors, geometry, refactorings (pure);
 │   │                             ProjectIndex, AxamlAnalyzer, completion/hover/definition/colors/inlay/code actions
 │   ├── navigation/codeBehind.ts  AXAML ↔ code-behind toggle
@@ -153,10 +191,12 @@ The unit test fixtures in `test/fixtures` are unmodified output of `dotnet new a
 │   ├── i18n/                     extraction (axamlExtractor, csharpLexer, csharpExtractor), keys, resx/axaml
 │   │                             dictionaries, refactor, LocalizationService, ExtractionService,
 │   │                             TranslationStudioPanel, AutoTranslator, code action
-│   ├── preview/                  bson, designerProtocol, DesignerSession (host process + TCP), xamlTransforms
+│   ├── preview/                  bson, designerProtocol, DesignerSession (host process + TCP), DesignTimeSandbox
+│   │                             (theme injection, wireframes, inspector, isolated host), xamlTransforms
 │   │                             (theme/size/culture), previewTargets, PreviewTargetResolver, shadowCopy, PreviewManager
-│   ├── ui/                       Home webview view, Projects/Localization trees, webview HTML shell
-│   ├── webview/                  browser-side apps (studio, home, preview) bundled to dist/webview
+│   ├── ui/                       ControlCenterSidebarProvider, CustomControlsTreeProvider, SettingsPanel,
+│   │                             StatusBarManager, Projects/Localization trees, webview HTML shell
+│   ├── webview/                  browser-side apps (studio, home, preview, settings) bundled to dist/webview
 │   ├── xaml/                     XML tokenizer with offsets, comment masking, root/x:Class parsing
 │   └── util/                     config, logger, dotnet CLI, process runner, naming, workspace helpers
 ├── data/avalonia-schema.json     generated Avalonia metadata (controls, properties, events, enums, docs)

@@ -6,6 +6,7 @@ import { readText } from '../util/workspace';
 import { decodeXmlEntities } from '../xaml/xmlText';
 import { localName, tokenizeXml } from '../xaml/xmlTokenizer';
 import { outlineCSharp, type ClassInfo } from './csharpOutline';
+import { isMarkupPath, MARKUP_AND_CSHARP_GLOB, MARKUP_GLOB } from '../constants';
 
 const EXCLUDE = '**/{bin,obj,node_modules,.git,.vs}/**';
 
@@ -34,13 +35,18 @@ interface ProjectEntry {
  */
 export class ProjectIndex implements vscode.Disposable {
   private readonly entries = new Map<string, ProjectEntry>();
-  private readonly disposables: vscode.Disposable[] = [];
+  private readonly changeEmitter = new vscode.EventEmitter<vscode.Uri>();
+  private readonly disposables: vscode.Disposable[] = [this.changeEmitter];
+  private changeTimer: NodeJS.Timeout | undefined;
+
+  /** Fires (debounced) after a C# or AXAML file of an indexed project changed. */
+  readonly onDidChange = this.changeEmitter.event;
 
   constructor(
     private readonly projects: ProjectService,
     private readonly logger: Logger,
   ) {
-    const watcher = vscode.workspace.createFileSystemWatcher('**/*.{cs,axaml}');
+    const watcher = vscode.workspace.createFileSystemWatcher(MARKUP_AND_CSHARP_GLOB);
     const invalidate = (uri: vscode.Uri) => this.invalidate(uri);
     this.disposables.push(
       watcher,
@@ -49,7 +55,7 @@ export class ProjectIndex implements vscode.Disposable {
       watcher.onDidDelete(invalidate),
       // Unsaved edits matter for completions in the same file.
       vscode.workspace.onDidChangeTextDocument((event) => {
-        if (/\.(cs|axaml)$/i.test(event.document.uri.path)) {
+        if (isMarkupPath(event.document.uri.path) || /\.cs$/i.test(event.document.uri.path)) {
           this.invalidate(event.document.uri);
         }
       }),
@@ -57,10 +63,17 @@ export class ProjectIndex implements vscode.Disposable {
   }
 
   dispose(): void {
+    if (this.changeTimer) {
+      clearTimeout(this.changeTimer);
+    }
     vscode.Disposable.from(...this.disposables).dispose();
   }
 
   private invalidate(uri: vscode.Uri): void {
+    if (this.changeTimer) {
+      clearTimeout(this.changeTimer);
+    }
+    this.changeTimer = setTimeout(() => this.changeEmitter.fire(uri), 400);
     const isCs = uri.path.toLowerCase().endsWith('.cs');
     for (const [dir, entry] of this.entries) {
       if (uri.toString().startsWith(dir)) {
@@ -119,7 +132,7 @@ export class ProjectIndex implements vscode.Disposable {
   resources(project: AvaloniaProject): Promise<ResourceDefinition[]> {
     const entry = this.entry(project);
     entry.resources ??= (async () => {
-      const files = await vscode.workspace.findFiles(new vscode.RelativePattern(project.dirUri, '**/*.axaml'), EXCLUDE, 5000);
+      const files = await vscode.workspace.findFiles(new vscode.RelativePattern(project.dirUri, MARKUP_GLOB), EXCLUDE, 5000);
       const result: ResourceDefinition[] = [];
       for (const file of files) {
         const text = await readText(file);

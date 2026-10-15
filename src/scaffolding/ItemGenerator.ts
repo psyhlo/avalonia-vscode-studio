@@ -18,6 +18,7 @@ import {
   type TypeRef,
   type ViewModelStyle,
 } from './templates';
+import { APP_MARKUP_GLOB } from '../constants';
 
 const BUILD_OUTPUT_EXCLUDE = '**/{bin,obj}/**';
 
@@ -54,7 +55,7 @@ export class ItemGenerator {
     }
 
     const project = await this.projects.findProjectForUri(folder);
-    const namespace = project ? this.projects.namespaceForFolder(project, folder) : await this.askNamespace(folder);
+    const namespace = project ? this.namespaceFor(project, folder) : await this.askNamespace(folder);
     if (namespace === undefined) {
       return;
     }
@@ -187,7 +188,7 @@ export class ItemGenerator {
     const className = viewModelNameFor(viewName);
     const folder = await this.viewModelFolder(project, viewFolder);
     const uri = vscode.Uri.joinPath(folder, `${className}.cs`);
-    const namespace = this.projects.namespaceForFolder(project, folder);
+    const namespace = this.namespaceFor(project, folder);
     if (await exists(uri)) {
       return { className, namespace, uri, created: false };
     }
@@ -238,7 +239,7 @@ export class ItemGenerator {
     const folder = await this.viewModelFolder(project, viewFolder);
     const uri = vscode.Uri.joinPath(folder, `${className}.cs`);
     const alreadyExists = await exists(uri);
-    const { style, baseClass } = await this.detectViewModelConventions(project, this.projects.namespaceForFolder(project, folder));
+    const { style, baseClass } = await this.detectViewModelConventions(project, this.namespaceFor(project, folder));
 
     if (setting === 'ask') {
       const styleLabel = style === 'communityToolkit' ? 'CommunityToolkit.Mvvm' : style === 'reactiveUI' ? 'ReactiveUI' : 'INotifyPropertyChanged';
@@ -263,7 +264,7 @@ export class ItemGenerator {
     return {
       kind: 'create',
       className,
-      namespace: this.projects.namespaceForFolder(project, folder),
+      namespace: this.namespaceFor(project, folder),
       uri,
       alreadyExists,
       style,
@@ -281,7 +282,24 @@ export class ItemGenerator {
     return (await exists(viewModels)) ? viewModels : viewFolder;
   }
 
-  private async detectViewModelConventions(
+  /** Project conventions, unless `avalonia.mvvm.framework` forces a toolkit. */
+  private async detectViewModelConventions(project: AvaloniaProject, viewModelNamespace: string): Promise<{ style: ViewModelStyle; baseClass?: TypeRef }> {
+    const detected = await this.detectFromProject(project, viewModelNamespace);
+    const forced = config.mvvmFramework(project.uri);
+    if (forced === 'auto') {
+      return detected;
+    }
+    const style: ViewModelStyle = forced === 'CommunityToolkit' ? 'communityToolkit' : forced === 'ReactiveUI' ? 'reactiveUI' : 'plain';
+    // The project's ViewModelBase only fits when it is built on the same toolkit.
+    return { style, baseClass: detected.style === style ? detected.baseClass : undefined };
+  }
+
+  /** Namespace for new types: per folder (Visual Studio convention) or always the root namespace. */
+  private namespaceFor(project: AvaloniaProject, folder: vscode.Uri): string {
+    return config.namespaceStrategy(project.uri) === 'root' ? project.rootNamespace : this.projects.namespaceForFolder(project, folder);
+  }
+
+  private async detectFromProject(
     project: AvaloniaProject,
     viewModelNamespace: string,
   ): Promise<{ style: ViewModelStyle; baseClass?: TypeRef }> {
@@ -361,12 +379,12 @@ export class ItemGenerator {
   }
 
   private async findAppAxaml(project: AvaloniaProject): Promise<vscode.Uri | undefined> {
-    const [local] = await vscode.workspace.findFiles(new vscode.RelativePattern(project.dirUri, '**/App.axaml'), BUILD_OUTPUT_EXCLUDE, 1);
+    const [local] = await vscode.workspace.findFiles(new vscode.RelativePattern(project.dirUri, APP_MARKUP_GLOB), BUILD_OUTPUT_EXCLUDE, 1);
     if (local) {
       return local;
     }
     // Platform head projects (e.g. *.Desktop) usually reference a shared project that owns App.axaml.
-    const all = await vscode.workspace.findFiles('**/App.axaml', BUILD_OUTPUT_EXCLUDE, 2);
+    const all = await vscode.workspace.findFiles(APP_MARKUP_GLOB, BUILD_OUTPUT_EXCLUDE, 2);
     return all.length === 1 ? all[0] : undefined;
   }
 }

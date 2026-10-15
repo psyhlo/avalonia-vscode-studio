@@ -4,12 +4,16 @@ import { config } from '../util/config';
 import type { Logger } from '../util/logger';
 import { displayPath, readText } from '../util/workspace';
 import { lineColumnAt } from '../xaml/xmlTokenizer';
+import { parseAxamlRoot } from '../xaml/xmlText';
+import type { CustomControlRegistry } from '../controls/CustomControlRegistry';
+import { elementFullName } from '../preview/DesignTimeSandbox';
 import { DEFAULT_LOCALIZABLE_ATTRIBUTES, scanAxaml, type AxamlCandidate } from './axamlExtractor';
 import { DEFAULT_IGNORED_INVOCATIONS, scanCSharp, type CSharpCandidate } from './csharpExtractor';
 import { allocateKey, generateKey, isValidKey } from './keys';
 import { LOCALIZER_CLASS, type LocalizationService, type LocalizationSet } from './LocalizationService';
 import type { ExtractionRow } from './protocol';
 import { isExtractable, rewriteAxaml, rewriteCSharp } from './refactor';
+import { isMarkupPath, MARKUP_AND_CSHARP_GLOB } from '../constants';
 
 const EXCLUDE = '**/{bin,obj,node_modules,.git,.vs}/**';
 
@@ -34,6 +38,7 @@ export class ExtractionService {
   constructor(
     private readonly localization: LocalizationService,
     private readonly logger: Logger,
+    private readonly registry?: CustomControlRegistry,
   ) {}
 
   /** Files that belong to the localization plumbing itself and must never be scanned. */
@@ -48,11 +53,11 @@ export class ExtractionService {
 
   async scan(set: LocalizationSet, scope?: vscode.Uri, token?: vscode.CancellationToken): Promise<ExtractionItem[]> {
     let files: vscode.Uri[];
-    if (scope && /\.(axaml|cs)$/i.test(scope.path)) {
+    if (scope && (isMarkupPath(scope.path) || /\.cs$/i.test(scope.path))) {
       files = [scope];
     } else {
       const base = scope && !scope.path.toLowerCase().endsWith('.csproj') ? scope : set.project.dirUri;
-      files = await vscode.workspace.findFiles(new vscode.RelativePattern(base, '**/*.{axaml,cs}'), EXCLUDE, 5000, token);
+      files = await vscode.workspace.findFiles(new vscode.RelativePattern(base, MARKUP_AND_CSHARP_GLOB), EXCLUDE, 5000, token);
     }
     files = files.filter((file) => !this.isOwnFile(set, file)).sort((a, b) => a.path.localeCompare(b.path));
 
@@ -63,6 +68,14 @@ export class ExtractionService {
     }
     const attributes = config.i18nLocalizableAttributes(set.project.uri);
     const ignored = config.i18nIgnoredInvocations(set.project.uri);
+    const ignoredTypes = config.i18nIgnoredTypes(set.project.uri);
+    const ignoredAttributes = config.i18nIgnoredAttributes(set.project.uri);
+    // String properties of custom controls hold UI text too (`<local:Badge Text="New">`, `badge.Caption = "…"`).
+    const controls = this.registry ? await this.registry.controls() : [];
+    const stringProps = new Map(
+      controls.map((c) => [c.fullName, c.properties.filter((p) => p.kind !== 'attached' && /^string\??$/.test(p.type ?? '')).map((p) => p.name)]),
+    );
+    const uiProperties = [...new Set([...stringProps.values()].flat())];
     const pattern = config.i18nKeyPattern(set.project.uri);
     const items: ExtractionItem[] = [];
 
@@ -72,11 +85,18 @@ export class ExtractionService {
       }
       const text = await readText(file);
       const view = path.posix.basename(file.path).split('.')[0];
-      const candidates: Candidate[] = file.path.toLowerCase().endsWith('.axaml')
-        ? scanAxaml(text, attributes.length > 0 ? attributes : DEFAULT_LOCALIZABLE_ATTRIBUTES).map((candidate) => ({ language: 'axaml' as const, candidate }))
+      const root = parseAxamlRoot(text);
+      const candidates: Candidate[] = isMarkupPath(file.path)
+        ? scanAxaml(text, attributes.length > 0 ? attributes : DEFAULT_LOCALIZABLE_ATTRIBUTES, (element) => {
+            const fullName = root ? elementFullName(element, root.namespaces) : undefined;
+            return fullName ? stringProps.get(fullName) : undefined;
+          }).map((candidate) => ({ language: 'axaml' as const, candidate }))
         : scanCSharp(text, {
             ignoredInvocations: ignored.length > 0 ? ignored : DEFAULT_IGNORED_INVOCATIONS,
             isViewModelFile: /\/ViewModels?\//i.test(file.path),
+            uiProperties,
+            ignoredTypes,
+            ignoredAttributes,
           }).candidates.map((candidate) => ({ language: 'csharp' as const, candidate }));
 
       for (const source of candidates) {

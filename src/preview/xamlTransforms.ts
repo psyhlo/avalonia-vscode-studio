@@ -17,6 +17,11 @@ export interface PreviewTransformOptions {
    */
   readonly translate?: (key: string) => string | undefined;
   readonly className?: string;
+  /**
+   * Whether the root's content may be wrapped in a theme scope (default true). False for roots whose
+   * content is not a single control slot (TabbedPage, panels); those keep the default theme variant.
+   */
+  readonly wrapContent?: boolean;
 }
 
 
@@ -96,7 +101,7 @@ export function transformForPreview(source: string, options: PreviewTransformOpt
       if (span) {
         edits.push(...wrapEdits(span, options.theme));
       }
-    } else {
+    } else if (options.wrapContent !== false) {
       const rootRange = ranges.find((r) => r.tag === root);
       const span = rootRange && !root.selfClosing ? contentSpan(xaml, rootRange, ranges) : undefined;
       const contentAttribute = root.attributes.find((a) => a.name === 'Content' && a.quote);

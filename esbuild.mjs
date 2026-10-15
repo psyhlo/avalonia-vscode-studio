@@ -38,8 +38,8 @@ function findTests(dir) {
 /** @type {import('esbuild').BuildOptions} */
 const options = integration
   ? {
-      entryPoints: ['test/integration/index.ts'],
-      outfile: 'out/integration/index.js',
+      entryPoints: ['test/integration/index.ts', 'test/integration/catalog.ts'],
+      outdir: 'out/integration',
       bundle: true,
       platform: 'node',
       format: 'cjs',
@@ -78,7 +78,7 @@ const options = integration
 /** Webview apps run in the browser sandbox of the webview, not in Node. */
 /** @type {import('esbuild').BuildOptions} */
 const webviewOptions = {
-  entryPoints: { studio: 'src/webview/studio/main.ts', home: 'src/webview/home/main.ts', preview: 'src/webview/preview/main.ts' },
+  entryPoints: { studio: 'src/webview/studio/main.ts', home: 'src/webview/home/main.ts', preview: 'src/webview/preview/main.ts', settings: 'src/webview/settings/main.ts' },
   outdir: 'dist/webview',
   bundle: true,
   platform: 'browser',

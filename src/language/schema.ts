@@ -70,6 +70,20 @@ export class AvaloniaSchema {
     return result;
   }
 
+  /**
+   * Whether the type's XAML content is a single slot any control can fill, so the content may be wrapped
+   * (in a ThemeVariantScope, for instance). False for panels, items controls and page containers.
+   */
+  contentTakesAnyControl(name: string): boolean {
+    const chain = this.chain(name);
+    if (chain.length === 0 || chain.some((entry) => entry.name === 'MultiPage')) {
+      return false;
+    }
+    const content = chain.find((entry) => entry.type.content)?.type.content;
+    const property = content ? chain.map((entry) => entry.type.props?.[content]).find((p) => p !== undefined) : undefined;
+    return property !== undefined && property.kind !== 'collection' && (property.type === 'Object' || property.type === 'Control');
+  }
+
   isAssignableTo(name: string, baseName: string): boolean {
     return this.chain(name).some((entry) => entry.name === baseName);
   }

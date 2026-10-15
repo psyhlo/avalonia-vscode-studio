@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { isAppMarkup, isAvaloniaMarkup, isMarkupPath } from '../src/constants';
 import { DEVTOOLS_ATTACH_PATTERN, devToolsPackageFor, makeDebugOnlyReference } from '../src/project/csprojEdit';
 import { parseTemplateHelp } from '../src/scaffolding/templateHelp';
 import { dotnetArgsFor, pickDefaultStartupProject } from '../src/workspace/launchArgs';
@@ -119,5 +120,20 @@ describe('file nesting', () => {
     const missing = missingPatterns({ '*.axaml': 'custom', '*.ts': '${capture}.js' });
     assert.equal('*.axaml' in missing, false);
     assert.ok('*.paml' in missing);
+  });
+});
+
+describe('markup files', () => {
+  it('accepts .axaml, .paml and Avalonia .xaml', () => {
+    assert.ok(isMarkupPath('/a/Views/Main.axaml'));
+    assert.ok(isMarkupPath('/a/Pages/ButtonsPage.XAML'));
+    assert.ok(!isMarkupPath('/a/Pages/ButtonsPage.xaml.cs'));
+    assert.ok(isAppMarkup('App.xaml') && isAppMarkup('App.axaml') && !isAppMarkup('MyApp.axaml'));
+  });
+
+  it('tells Avalonia XAML from WPF XAML by its namespace', () => {
+    assert.ok(isAvaloniaMarkup('<UserControl xmlns="https://github.com/avaloniaui"\n  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">'));
+    assert.ok(isAvaloniaMarkup("<Styles xmlns:av = 'https://github.com/avaloniaui'>"));
+    assert.ok(!isAvaloniaMarkup('<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">'));
   });
 });

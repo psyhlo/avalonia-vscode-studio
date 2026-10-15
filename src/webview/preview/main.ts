@@ -1,6 +1,6 @@
 // Live AXAML preview webview: draws designer frames on a canvas and forwards input.
 
-import { DEVICE_PRESETS, type HostToPreview, type PreviewModifier, type PreviewProblem, type PreviewSettings, type PreviewStatus, type PreviewToHost } from '../../preview/previewProtocol';
+import { DEVICE_PRESETS, type HostToPreview, type PreviewModifier, type PreviewProblem, type PreviewSettings, type PreviewStatus, type PreviewToHost, type ThemeFamily, type WireframeItem } from '../../preview/previewProtocol';
 import { clear, h, icon, iconButton } from '../dom';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
@@ -20,6 +20,8 @@ let hostLabel = '';
 let status: PreviewStatus = 'resolving';
 let statusMessage = 'Preparing preview…';
 let problem: PreviewProblem | undefined;
+let wireframes: WireframeItem[] = [];
+let simpleAvailable = false;
 /** Frame size in DIPs. */
 let frameSize: { width: number; height: number } | undefined;
 
@@ -100,12 +102,62 @@ function select(label: string, iconName: string, value: string, options: { value
   );
 }
 
+function familySelect(): HTMLElement {
+  const family = settings.themeFamily ?? 'Fluent';
+  const options: { value: ThemeFamily; label: string; disabled?: boolean }[] = [
+    { value: 'Fluent', label: 'Fluent' },
+    { value: 'Simple', label: simpleAvailable ? 'Simple' : 'Simple (add Avalonia.Themes.Simple)', disabled: !simpleAvailable },
+    { value: 'HighContrast', label: 'High contrast' },
+  ];
+  return h(
+    'label',
+    { class: 'select', title: 'Theme family' },
+    icon('symbol-color'),
+    h(
+      'select',
+      { 'aria-label': 'Theme family', onchange: (event: Event) => updateSettings({ themeFamily: (event.target as HTMLSelectElement).value as ThemeFamily }) },
+      options.map((o) => h('option', { value: o.value, selected: o.value === family, disabled: o.disabled }, o.label)),
+    ),
+  );
+}
+
+function renderWireframes(): HTMLElement | null {
+  if (wireframes.length === 0) {
+    return null;
+  }
+  return h(
+    'details',
+    { class: 'wireframes' },
+    h('summary', null, icon('warning'), ` ${wireframes.length} wireframe${wireframes.length === 1 ? '' : 's'}`),
+    h(
+      'ul',
+      null,
+      wireframes.map((item) =>
+        h(
+          'li',
+          null,
+          h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), send({ type: 'openLocation', file: item.file, line: item.line ?? 1 })) }, `${item.name}${item.line ? ` (line ${item.line})` : ''}`),
+          h('div', { class: 'muted' }, item.reason),
+        ),
+      ),
+    ),
+  );
+}
+
 function renderToolbar(): void {
   clear(toolbar);
+  // High contrast is always dark, so the variant buttons have no effect there.
+  const highContrast = settings.themeFamily === 'HighContrast';
   const themeButton = (theme: PreviewSettings['theme'], iconName: string, title: string) =>
     h(
       'button',
-      { class: `segment ${settings.theme === theme ? 'active' : ''}`, title, 'aria-pressed': String(settings.theme === theme), onclick: () => updateSettings({ theme }) },
+      {
+        class: `segment ${settings.theme === theme && !highContrast ? 'active' : ''}`,
+        title: highContrast ? 'High contrast is always dark: pick Fluent or Simple to switch Light/Dark' : title,
+        disabled: highContrast,
+        'aria-pressed': String(settings.theme === theme && !highContrast),
+        onclick: () => updateSettings({ theme }),
+      },
       icon(iconName),
     );
   const devices = [
@@ -133,6 +185,8 @@ function renderToolbar(): void {
       themeButton('Light', 'lightbulb', 'Light theme'),
       themeButton('Dark', 'lightbulb-autofix', 'Dark theme'),
     ),
+    familySelect(),
+    iconButton('inspect', settings.inspector ? 'Hide custom control inspector' : 'Show custom control inspector (outlines, names, property values)', () => updateSettings({ inspector: !settings.inspector }), settings.inspector ? 'active' : ''),
     cultures.length > 1 ? select('Preview language', 'globe', settings.culture, cultures, (culture) => updateSettings({ culture })) : null,
     select('Device / resolution', 'device-desktop', settings.device, devices, (device) => {
       if (device === 'custom') {
@@ -147,6 +201,7 @@ function renderToolbar(): void {
       }
       updateSettings({ device });
     }),
+    renderWireframes(),
     iconButton('debug-restart', 'Rebuild and restart the previewer', () => send({ type: 'rebuild' })),
   );
 }
@@ -188,7 +243,8 @@ function renderProblem(): void {
     return;
   }
   // XAML errors keep the last good frame visible underneath; setup/build errors replace it.
-  overlay.classList.add(problem.kind === 'xaml' ? 'banner' : 'card');
+  const banner = problem.kind === 'xaml' || problem.kind === 'warning';
+  overlay.classList.add(banner ? 'banner' : 'card');
   const location =
     problem.line !== undefined
       ? h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), send({ type: 'openLocation', line: problem!.line!, column: problem!.column })) }, `Line ${problem.line}${problem.column ? `, column ${problem.column}` : ''}`)
@@ -204,7 +260,7 @@ function renderProblem(): void {
     h(
       'div',
       { class: `problem ${problem.kind}`, role: 'alert' },
-      h('div', { class: 'title' }, icon(problem.kind === 'xaml' ? 'warning' : 'error'), h('span', null, problem.title), location ? h('span', { class: 'muted' }, ' · ') : null, location),
+      h('div', { class: 'title' }, icon(banner ? 'warning' : 'error'), h('span', null, problem.title), location ? h('span', { class: 'muted' }, ' · ') : null, location, banner ? h('span', { class: 'spacer' }) : null, banner ? h('button', { class: 'icon-button', title: 'Dismiss', onclick: () => ((problem = undefined), renderProblem()) }, icon('close')) : null),
       h('div', { class: 'message' }, problem.message),
       problem.items && problem.items.length > 0
         ? h(
@@ -222,7 +278,7 @@ function renderProblem(): void {
           )
         : null,
       problem.details && problem.kind !== 'xaml' ? h('details', null, h('summary', null, 'Details'), h('pre', null, problem.details)) : null,
-      problem.kind === 'xaml' ? null : actions,
+      banner ? null : actions,
     ),
   );
 }
@@ -230,6 +286,15 @@ function renderProblem(): void {
 // ----- Frames ----------------------------------------------------------------------------------------
 
 function drawFrame(message: Extract<HostToPreview, { type: 'frame' }>): void {
+  // The host sends the next frame only after this acknowledgement, so it must always be sent.
+  try {
+    paintFrame(message);
+  } finally {
+    send({ type: 'frameDrawn' });
+  }
+}
+
+function paintFrame(message: Extract<HostToPreview, { type: 'frame' }>): void {
   const { width, height, stride, scale } = message;
   const data = message.data instanceof Uint8Array ? message.data : new Uint8Array(message.data as ArrayLike<number>);
   if (canvas.width !== width || canvas.height !== height) {
@@ -255,7 +320,6 @@ function drawFrame(message: Extract<HostToPreview, { type: 'frame' }>): void {
     renderStatus();
   }
   stage.classList.remove('busy');
-  send({ type: 'frameDrawn' });
 }
 
 // ----- Input -----------------------------------------------------------------------------------------
@@ -351,7 +415,12 @@ window.addEventListener('message', (event: MessageEvent<HostToPreview>) => {
       problem = message.problem;
       renderProblem();
       break;
+    case 'wireframes':
+      wireframes = [...message.items];
+      renderToolbar();
+      break;
     case 'config':
+      simpleAvailable = message.simpleAvailable ?? false;
       fileLabel = message.file;
       hostLabel = message.host ?? '';
       cultures = [...message.cultures];

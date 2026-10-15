@@ -78,6 +78,11 @@ body,
   cursor: pointer;
 }
 
+.segment:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .select {
   display: inline-flex;
   align-items: center;
@@ -263,4 +268,44 @@ body,
 
 .statusbar .dot.error {
   background: var(--vscode-errorForeground);
+}
+
+.problem.warning {
+  border-color: var(--vscode-editorWarning-foreground);
+}
+
+.problem .title .spacer {
+  flex: 1;
+}
+
+.wireframes {
+  position: relative;
+}
+
+.wireframes summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 1px 6px;
+  border: 1px solid var(--vscode-editorWarning-foreground);
+  border-radius: 10px;
+  color: var(--vscode-editorWarning-foreground);
+  font-size: 0.9em;
+}
+
+.wireframes ul {
+  position: absolute;
+  right: 0;
+  z-index: 5;
+  min-width: 280px;
+  max-width: 420px;
+  margin: 4px 0 0;
+  padding: 8px 12px 8px 24px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.wireframes li + li {
+  margin-top: 6px;
 }

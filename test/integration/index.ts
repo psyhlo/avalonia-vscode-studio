@@ -107,7 +107,7 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
   [
     'shows the Avalonia sidebar and registers every command',
     async () => {
-      await vscode.commands.executeCommand('workbench.view.extension.avalonia');
+      await vscode.commands.executeCommand('workbench.view.extension.avalonia-explorer');
       const registered = new Set(await vscode.commands.getCommands(true));
       const manifest = vscode.extensions.getExtension('avalonia-studio.avalonia-studio')!.packageJSON as { contributes: { commands: { command: string }[] } };
       const missing = manifest.contributes.commands.map((c) => c.command).filter((c) => !registered.has(c));
@@ -312,6 +312,54 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
     },
   ],
   [
+    'discovers custom controls with properties, themes and constructor requirements',
+    async (api) => {
+      const controls = await api.registry.controls();
+      const byName = new Map(controls.map((c) => [c.name, c]));
+      const badge = byName.get('Badge');
+      assert.ok(badge, controls.map((c) => c.name).join(', '));
+      assert.equal(badge.kind, 'templated');
+      assert.deepEqual(badge.properties.map((p) => `${p.kind}:${p.name}:${p.type}`), ['styled:Text:string?']);
+      assert.equal(badge.themes.length, 1);
+      assert.equal(badge.themes[0].inAppScope, false, 'BadgeTheme.axaml is not merged in App.axaml');
+      assert.equal(badge.missingTheme, false);
+      const gauge = byName.get('Gauge')!;
+      assert.equal(gauge.kind, 'control');
+      assert.ok(gauge.hasRender);
+      assert.ok(byName.get('ServiceCard')?.needsArguments);
+      assert.equal(byName.get('Dashboard')?.kind, 'user');
+      assert.ok(byName.get('Dashboard')?.markupUri?.path.endsWith('/Views/Dashboard.axaml'));
+      assert.equal(byName.get('MainWindow')?.kind, 'window');
+    },
+  ],
+  [
+    'inserts a custom control into the active AXAML editor with its xmlns',
+    async (_api, root) => {
+      const uri = vscode.Uri.joinPath(root, 'Views', 'InsertProbe.axaml');
+      await vscode.workspace.fs.writeFile(
+        uri,
+        new TextEncoder().encode('<UserControl xmlns="https://github.com/avaloniaui"\n             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">\n    <StackPanel>\n        \n    </StackPanel>\n</UserControl>\n'),
+      );
+      const editor = await vscode.window.showTextDocument(uri);
+      const offset = editor.document.getText().indexOf('        \n') + 8;
+      editor.selection = new vscode.Selection(editor.document.positionAt(offset), editor.document.positionAt(offset));
+      await vscode.commands.executeCommand('avalonia.controls.insert', 'MvvmApp.Controls.Gauge');
+      const text = editor.document.getText();
+      assert.match(text, /<StackPanel>\n {8}<local:Gauge \/>\n/);
+      assert.match(text, /xmlns:x="http:\/\/schemas\.microsoft\.com\/winfx\/2006\/xaml"\n {13}xmlns:local="using:MvvmApp\.Controls">/);
+      await editor.document.save();
+    },
+  ],
+  [
+    'opens the visual settings UI',
+    async () => {
+      await vscode.commands.executeCommand('avalonia.settings.open', 'i18n');
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      assert.ok(vscode.window.tabGroups.all.some((group) => group.tabs.some((tab) => tab.label === 'Avalonia Settings')));
+      await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    },
+  ],
+  [
     'live preview renders, reports XAML errors and recovers (AVALONIA_IT_BUILD)',
     async (api, root) => {
       if (!process.env.AVALONIA_IT_BUILD) {
@@ -369,6 +417,55 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       const build = spawnSync('dotnet', ['build', '-nologo', '-v', 'q', '--disable-build-servers'], { cwd: root.fsPath, encoding: 'utf8' });
       assert.equal(build.status, 0, `build while previewing failed:\n${(build.stdout + build.stderr).split(/\r?\n/).filter((l) => /error/.test(l)).join('\n')}`);
       console.log('    dotnet build succeeded while the preview was running');
+
+      // --- Custom-control sandbox -------------------------------------------------------------
+      // Dashboard uses a TemplatedControl whose theme App.axaml does not merge (injected), a control
+      // with Render() and a control that needs constructor arguments (wireframe).
+      const wireframed = waitFor((c) => c.kind === 'wireframes' && c.items.some((i) => i.name === 'ServiceCard'), 60_000, 'a ServiceCard wireframe');
+      const dashboardFrame = waitFor((c) => c.kind === 'frame' && c.width > 100, 60_000, 'the dashboard frame');
+      await api.preview.applySettings({ theme: 'Default', culture: '', device: 'design', inspector: true });
+      const dashboard = await vscode.window.showTextDocument(vscode.Uri.joinPath(root, 'Views', 'Dashboard.axaml'));
+      await vscode.commands.executeCommand('avalonia.preview.openToSide');
+      // The XAML compiler rejects controls without a parameterless constructor, so this only happens in live
+      // (unsaved) edits: the preview must survive it.
+      const gridEnd = dashboard.document.getText().indexOf('    </Grid>');
+      await dashboard.edit((b) => b.insert(dashboard.document.positionAt(gridEnd), '        <local:ServiceCard Grid.Row="2" Width="220" Height="70" HorizontalAlignment="Left" />\n'));
+      const wf = (await wireframed) as Extract<Change, { kind: 'wireframes' }>;
+      assert.match(wf.items.find((i) => i.name === 'ServiceCard')!.reason, /constructor/);
+      await dashboardFrame;
+      console.log('    dashboard rendered with ServiceCard as wireframe and the inspector on');
+
+      await vscode.commands.executeCommand('workbench.action.files.revert');
+
+      // Isolated preview of a C# control without AXAML.
+      const isolated = waitFor((c) => c.kind === 'frame', 60_000, 'the isolated Gauge frame');
+      await vscode.commands.executeCommand('avalonia.controls.preview', 'MvvmApp.Controls.Gauge');
+      await isolated;
+      console.log('    isolated Gauge preview rendered');
+
+      // Saving C# triggers a background build; a build error keeps the last good build and wireframes the control.
+      const gaugeUri = vscode.Uri.joinPath(root, 'Controls', 'Gauge.cs');
+      const gaugeDoc = await vscode.workspace.openTextDocument(gaugeUri);
+      const original = gaugeDoc.getText();
+      await vscode.window.showTextDocument(vscode.Uri.joinPath(root, 'Views', 'Dashboard.axaml'));
+      await vscode.commands.executeCommand('avalonia.preview.openToSide');
+      const fallback = waitFor((c) => c.kind === 'problem' && c.problem?.kind === 'warning' && /Build failed/.test(c.problem.title), 240_000, 'the build-failure fallback');
+      const brokenGauge = waitFor((c) => c.kind === 'wireframes' && c.items.some((i) => i.name === 'Gauge' && /build error/.test(i.reason)), 240_000, 'a Gauge wireframe');
+      let edit = new vscode.WorkspaceEdit();
+      edit.replace(gaugeUri, new vscode.Range(gaugeDoc.positionAt(0), gaugeDoc.positionAt(original.length)), original.replace('public override void Render', 'int broken = ;\n    public override void Render'));
+      await vscode.workspace.applyEdit(edit);
+      await gaugeDoc.save();
+      await fallback;
+      await brokenGauge;
+      console.log('    build error: preview kept the last build and drew Gauge as a wireframe');
+
+      const rebuilt = waitFor((c) => c.kind === 'wireframes' && !c.items.some((i) => i.name === 'Gauge'), 240_000, 'recovery after fixing the build');
+      edit = new vscode.WorkspaceEdit();
+      edit.replace(gaugeUri, new vscode.Range(gaugeDoc.positionAt(0), gaugeDoc.positionAt(gaugeDoc.getText().length)), original);
+      await vscode.workspace.applyEdit(edit);
+      await gaugeDoc.save();
+      await rebuilt;
+      console.log('    fixed build reloaded the preview automatically');
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     },
   ],

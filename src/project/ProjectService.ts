@@ -101,6 +101,31 @@ export class ProjectService implements vscode.Disposable {
   }
 
   private async evaluate(csprojUri: vscode.Uri): Promise<AvaloniaProject | undefined> {
+    const project = await this.evaluateOwn(csprojUri);
+    if (project && !project.isAvalonia && (await this.referencesAvalonia(project, new Set([csprojUri.toString()])))) {
+      return { ...project, isAvalonia: true };
+    }
+    return project;
+  }
+
+  /** True when a project referenced (transitively) by `project` uses Avalonia. Uncached, so reference cycles cannot deadlock. */
+  private async referencesAvalonia(project: AvaloniaProject, visited: Set<string>): Promise<boolean> {
+    for (const include of project.projectReferences) {
+      const uri = vscode.Uri.file(path.resolve(project.dirUri.fsPath, include.trim().replace(/\\/g, '/')));
+      if (visited.has(uri.toString())) {
+        continue;
+      }
+      visited.add(uri.toString());
+      const referenced = await this.evaluateOwn(uri);
+      if (referenced && (referenced.isAvalonia || (await this.referencesAvalonia(referenced, visited)))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Evaluates a single project file without looking at the projects it references. */
+  private async evaluateOwn(csprojUri: vscode.Uri): Promise<AvaloniaProject | undefined> {
     try {
       const dirUri = vscode.Uri.joinPath(csprojUri, '..');
       const projectName = path.posix.basename(csprojUri.path).replace(/\.csproj$/i, '');

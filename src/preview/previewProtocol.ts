@@ -18,8 +18,15 @@ export const DEVICE_PRESETS: readonly DevicePreset[] = [
   { id: 'mobileLandscape', label: 'Mobile landscape 844 × 390', width: 844, height: 390 },
 ];
 
+/** Theme family: the app's Fluent theme, Avalonia's Simple theme, or a high-contrast Fluent palette. */
+export type ThemeFamily = 'Fluent' | 'Simple' | 'HighContrast';
+
 export interface PreviewSettings {
+  /** Light/dark variant. */
   readonly theme: PreviewTheme;
+  readonly themeFamily?: ThemeFamily;
+  /** Outline custom controls with their names and property values. */
+  readonly inspector?: boolean;
   /** `''` = the neutral (default) language. */
   readonly culture: string;
   /** `'design'` = the file's own design size; a preset id; or `'custom'`. */
@@ -30,7 +37,8 @@ export interface PreviewSettings {
 export type PreviewStatus = 'resolving' | 'building' | 'starting' | 'rendering' | 'ready' | 'error' | 'stale';
 
 export interface PreviewProblem {
-  readonly kind: 'xaml' | 'build' | 'host' | 'setup';
+  /** `warning` is non-blocking (shown as a banner over the last good frame). */
+  readonly kind: 'xaml' | 'build' | 'host' | 'setup' | 'warning';
   readonly title: string;
   readonly message: string;
   readonly details?: string;
@@ -53,6 +61,7 @@ export type HostToPreview =
     }
   | { readonly type: 'status'; readonly status: PreviewStatus; readonly message?: string }
   | { readonly type: 'problem'; readonly problem: PreviewProblem | undefined }
+  | { readonly type: 'wireframes'; readonly items: readonly WireframeItem[] }
   | {
       readonly type: 'config';
       readonly file: string;
@@ -60,7 +69,19 @@ export type HostToPreview =
       readonly host?: string;
       readonly cultures: readonly { readonly value: string; readonly label: string }[];
       readonly settings: PreviewSettings;
+      /** The project references Avalonia.Themes.Simple. */
+      readonly simpleAvailable?: boolean;
     };
+
+export interface WireframeItem {
+  readonly name: string;
+  readonly reason: string;
+  readonly file?: string;
+  readonly line?: number;
+}
+
+/** Coarse state of the designer host, shown in the sidebar and status bar. */
+export type HostStatus = 'idle' | 'compiling' | 'ready' | 'error';
 
 export type PreviewModifier = 'alt' | 'control' | 'shift' | 'meta';
 

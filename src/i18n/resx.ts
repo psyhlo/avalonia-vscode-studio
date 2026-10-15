@@ -191,7 +191,8 @@ export interface DesignerOptions {
 }
 
 function xmlDocText(value: string): string {
-  const firstLine = value.split(/\r?\n/)[0];
+  // Any C# line terminator would end the `///` comment (`&#xD;` in XAML yields a bare CR).
+  const firstLine = value.split(/\r\n?|[\n\u0085\u2028\u2029]/)[0];
   const shortened = firstLine.length > 80 ? `${firstLine.slice(0, 80)}[rest of string was truncated]` : firstLine;
   return escapeXmlText(shortened);
 }

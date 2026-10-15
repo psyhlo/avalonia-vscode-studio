@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { axamlContextAt, markupContext, selectorContext, selectorTargetType } from '../src/language/axamlContext';
+import { classifyControl, findThemeDefinitions, insertControlEdits, isIncludedBy } from '../src/controls/controlAnalysis';
 import { formatColor, parseColor } from '../src/language/colors';
 import { outlineCSharp } from '../src/language/csharpOutline';
 import { geometryBounds, geometryToSvg } from '../src/language/geometry';
@@ -20,6 +21,15 @@ function ctx(withCursor: string) {
 }
 
 describe('schema (generated from Avalonia 12.1.4)', () => {
+  it('knows which roots take a single control as content', () => {
+    for (const name of ['UserControl', 'ContentPage', 'Border', 'ScrollViewer']) {
+      assert.ok(schema.contentTakesAnyControl(name), name);
+    }
+    for (const name of ['TabbedPage', 'NavigationPage', 'CarouselPage', 'Grid', 'StackPanel', 'ItemsControl', 'Unknown']) {
+      assert.ok(!schema.contentTakesAnyControl(name), name);
+    }
+  });
+
   it('resolves inherited, shared and attached members', () => {
     const button = schema.attributes('Button');
     assert.equal(button.get('Content')?.declaringType, 'ContentControl');
@@ -252,5 +262,61 @@ describe('refactorings', () => {
     assert.match(result, /xmlns:vm="using:App.ViewModels"/);
     assert.match(result, /x:Class="App.Views.Login" x:DataType="vm:LoginViewModel">\n {4}<Design.DataContext>\n {8}<vm:LoginViewModel \/>\n {4}<\/Design.DataContext>\n\n {4}<TextBlock \/>/);
     assert.equal(wireViewModel(result, { name: 'LoginViewModel', namespace: 'App.ViewModels' }), result, 'idempotent');
+  });
+});
+
+describe('custom control analysis', () => {
+  it('reads property kinds, value types, constructors and overrides', () => {
+    const [badge] = outlineCSharp(`
+namespace App.Controls;
+public class Badge : TemplatedControl
+{
+    public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<Badge, string?>(nameof(Text));
+    public static readonly DirectProperty<Badge, int> CountProperty = AvaloniaProperty.RegisterDirect<Badge, int>(nameof(Count), o => o.Count);
+    public static readonly AttachedProperty<bool> IsHotProperty = AvaloniaProperty.RegisterAttached<Badge, Control, bool>("IsHot");
+    static Badge() { }
+    public Badge(IService service) { }
+    public override void Render(DrawingContext context) { }
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e) { }
+}`);
+    const props = badge.members.filter((m) => m.kind === 'avaloniaProperty').map((m) => `${m.propertyKind}:${m.name}:${m.type}`);
+    assert.deepEqual(props, ['styled:Text:string?', 'direct:Count:int', 'attached:IsHot:bool']);
+    const ctors = badge.members.filter((m) => m.kind === 'constructor').map((m) => `${m.isStatic ? 'static' : 'instance'}(${m.parameters})`);
+    assert.deepEqual(ctors, ['static()', 'instance(IService service)']);
+    assert.ok(badge.members.find((m) => m.name === 'Render')?.isOverride);
+  });
+
+  it('classifies controls by their Avalonia base chain', () => {
+    const chain = (name: string) => schema.chain(name).map((c) => c.name);
+    assert.equal(classifyControl(chain('UserControl')), 'user');
+    assert.equal(classifyControl(chain('Window')), 'window');
+    assert.equal(classifyControl(chain('TemplatedControl')), 'templated');
+    assert.equal(classifyControl(chain('StackPanel')), 'panel');
+    assert.equal(classifyControl(chain('ListBox')), 'items');
+    assert.equal(classifyControl(chain('Control')), 'control');
+    assert.equal(classifyControl(chain('SolidColorBrush')), undefined);
+  });
+
+  it('finds ControlThemes and Styles targeting project types', () => {
+    const themes = findThemeDefinitions(`<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:App.Controls">
+  <ControlTheme x:Key="{x:Type controls:Badge}" TargetType="controls:Badge" />
+  <ControlTheme x:Key="Pill" TargetType="{x:Type controls:Badge}" />
+  <Styles><Style Selector="controls|Gauge /template/ Border"/></Styles>
+  <ControlTheme x:Key="{x:Type Button}" TargetType="Button" />
+</ResourceDictionary>`);
+    assert.deepEqual(
+      themes.map((t) => `${t.kind}:${t.namespace}.${t.name}:${t.implicit}`),
+      ['ControlTheme:App.Controls.Badge:true', 'ControlTheme:App.Controls.Badge:false', 'Style:App.Controls.Gauge:true'],
+    );
+  });
+
+  it('detects App.axaml includes and inserts controls with an xmlns', () => {
+    const app = fixture('mvvm', 'App.axaml').replace('<FluentTheme />', '<FluentTheme />\n<StyleInclude Source="avares://MvvmApp/Themes/Generic.axaml" />');
+    assert.ok(isIncludedBy(app, 'Themes/Generic.axaml'));
+    assert.ok(!isIncludedBy(app, 'Themes/Other.axaml'));
+    const view = '<UserControl xmlns="https://github.com/avaloniaui"\n             x:Class="App.Views.Main">\n    \n</UserControl>';
+    const { edits, prefix } = insertControlEdits(view, view.indexOf('    \n') + 4, { name: 'Badge', namespace: 'App.Controls' });
+    assert.equal(prefix, 'local');
+    assert.equal(applyEdits(view, edits), '<UserControl xmlns="https://github.com/avaloniaui"\n             xmlns:local="using:App.Controls"\n             x:Class="App.Views.Main">\n    <local:Badge />\n</UserControl>');
   });
 });

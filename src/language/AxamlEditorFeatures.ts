@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { Commands } from '../constants';
+import { Commands, isMarkupPath } from '../constants';
 import type { ItemGenerator } from '../scaffolding/ItemGenerator';
 import { config } from '../util/config';
 import { validateTypeName } from '../util/naming';
@@ -267,7 +267,7 @@ export class AxamlRefactoringCommands {
 
   async generateViewModel(uri?: vscode.Uri): Promise<void> {
     const document = uri ? await vscode.workspace.openTextDocument(uri) : vscode.window.activeTextEditor?.document;
-    if (!document || !/\.axaml$/i.test(document.uri.path)) {
+    if (!document || !isMarkupPath(document.uri.path)) {
       void vscode.window.showInformationMessage('Open a view (.axaml) to generate its ViewModel.');
       return;
     }

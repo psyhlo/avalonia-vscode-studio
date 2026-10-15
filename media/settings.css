@@ -1,0 +1,199 @@
+/* Avalonia Settings */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px 8px;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 1.25em;
+  font-weight: 600;
+}
+
+.header .search {
+  width: 220px;
+}
+
+.scope {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.scope button {
+  padding: 3px 10px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.scope button.active {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.scope button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+}
+
+.tab.active {
+  color: var(--vscode-foreground);
+  border-bottom-color: var(--vscode-focusBorder);
+}
+
+.body {
+  max-width: 860px;
+  padding: 8px 20px 32px;
+}
+
+section h2 {
+  margin: 20px 0 6px;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.field {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+}
+
+.field:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.field .label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.field .description {
+  margin: 2px 0 6px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.field .control input[type='text'],
+.field .control input[type='number'],
+.field .control select {
+  width: 100%;
+  max-width: 420px;
+}
+
+.field .key {
+  margin-top: 4px;
+  font-size: 0.8em;
+  color: var(--vscode-descriptionForeground);
+  opacity: 0.7;
+}
+
+.hint {
+  margin-top: 3px;
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.icon-button.small {
+  width: 18px;
+  height: 18px;
+}
+
+/* Toggle switch */
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 18px;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--border));
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.slider::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--vscode-foreground);
+  transition: transform 0.15s;
+}
+
+.switch input:checked + .slider {
+  background: var(--vscode-button-background);
+  border-color: var(--vscode-button-background);
+}
+
+.switch input:checked + .slider::before {
+  transform: translateX(16px);
+  background: var(--vscode-button-foreground);
+}
+
+.switch input:focus-visible + .slider {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+/* Tag lists */
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 640px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+
+.tags input {
+  width: 160px;
+}

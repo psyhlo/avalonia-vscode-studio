@@ -151,8 +151,10 @@ export class LocalizationTreeProvider extends TreeProvider {
         table.cultures.map((culture) => {
           const name = culture || set.defaultCulture;
           const missing = [...table.entries.values()].filter((entry) => !entry.values.get(culture)?.trim()).length;
-          const child = new Node(name, vscode.TreeItemCollapsibleState.None);
-          child.description = missing > 0 ? `${missing} missing` : culture === '' ? 'default' : 'complete';
+          const total = table.entries.size;
+          const percent = total === 0 ? 100 : Math.floor(((total - missing) * 100) / total);
+          const child = new Node(`${name}: ${percent}%`, vscode.TreeItemCollapsibleState.None);
+          child.description = missing > 0 ? `[${missing} missing]` : culture === '' ? 'default' : 'complete';
           child.iconPath = new vscode.ThemeIcon(missing > 0 ? 'warning' : 'pass', new vscode.ThemeColor(missing > 0 ? 'problemsWarningIcon.foreground' : 'testing.iconPassed'));
           child.resourceUri = set.files.find((f) => f.culture === culture)?.uri;
           child.contextValue = 'avaloniaLocalization.culture';

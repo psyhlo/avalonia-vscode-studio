@@ -9,21 +9,26 @@ import { fileURLToPath } from 'node:url';
 delete process.env.ELECTRON_RUN_AS_NODE;
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const workspace = mkdtempSync(join(tmpdir(), 'avalonia-studio-it-'));
-cpSync(join(root, 'test', 'fixtures', 'workspace'), workspace, { recursive: true });
+// AVALONIA_IT_SUITE=catalog runs `catalog.ts` in place against AVALONIA_IT_WORKSPACE (an external solution).
+const suite = process.env.AVALONIA_IT_SUITE ?? 'index';
+const external = process.env.AVALONIA_IT_WORKSPACE;
+const workspace = external ?? mkdtempSync(join(tmpdir(), 'avalonia-studio-it-'));
+if (!external) {
+  cpSync(join(root, 'test', 'fixtures', 'workspace'), workspace, { recursive: true });
+}
 
 try {
   await runTests({
     extensionDevelopmentPath: root,
-    extensionTestsPath: join(root, 'out', 'integration', 'index.js'),
-    launchArgs: [workspace, '--disable-extensions', '--disable-workspace-trust'],
+    extensionTestsPath: join(root, 'out', 'integration', `${suite}.js`),
+    launchArgs: [workspace, '--disable-extensions', '--disable-workspace-trust', ...(process.env.AVALONIA_IT_TRACE ? ['--log', 'avalonia-studio.avalonia-studio:trace'] : [])],
   });
 } catch (error) {
   console.error('Integration tests failed:', error instanceof Error ? error.message : error);
   process.exitCode = 1;
 } finally {
   try {
-    rmSync(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+    if (!external) rmSync(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   } catch (error) {
     console.warn(`Could not remove ${workspace}: ${error instanceof Error ? error.message : error}`);
   }

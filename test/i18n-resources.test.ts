@@ -74,8 +74,15 @@ describe('resx', () => {
       namespace: 'MvvmApp.Lang',
       className: 'Strings',
       resourceName: 'MvvmApp.Lang.Strings',
-      entries: [{ key: 'Greeting', value: 'Hello <world>' }, { key: 'bad key', value: 'x' }],
+      entries: [
+        { key: 'Greeting', value: 'Hello <world>' },
+        { key: 'bad key', value: 'x' },
+        // `&#xD;&#xD;` in XAML: a bare CR must not end the doc comment.
+        { key: 'Multiline', value: 'First.\r\rLorem\u2028ipsum' },
+      ],
     });
+    assert.match(designer, /similar to First\.\.\r?\n\s+\/\/\/ <\/summary>/);
+    assert.ok(designer.split(/\r\n|\n/).every((line) => !/[\r\u2028]/.test(line)));
     assert.match(designer, /public class Strings \{/);
     assert.match(designer, /new global::System\.Resources\.ResourceManager\("MvvmApp\.Lang\.Strings", typeof\(Strings\)\.Assembly\)/);
     assert.match(designer, /public static string Greeting \{/);
