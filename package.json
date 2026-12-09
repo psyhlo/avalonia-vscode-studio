@@ -2,6 +2,7 @@
   "name": "avalonia-studio",
   "displayName": "Avalonia Studio",
   "description": "Avalonia UI tooling for VS Code: live AXAML previewer, IntelliSense, scaffolding, MVVM refactorings and an end-to-end localization (i18n) suite.",
+  "icon": "media/icon.png",
   "version": "0.2.0",
   "publisher": "avalonia-studio",
   "author": {
