@@ -131,7 +131,9 @@ export function setResxValue(text: string, key: string, value: string, comment?:
     }
     // `<value/>` or no value element: rewrite the entry.
     const indent = /^[ \t]*/.exec(text.slice(existing.start))?.[0] || detectIndentUnit(text);
-    return text.slice(0, existing.start) + dataElement(key, value, existing.comment ?? comment, indent, eolOf(text)) + text.slice(existing.end);
+    return (
+      text.slice(0, existing.start) + dataElement(key, value, existing.comment ?? comment, indent, eolOf(text)) + text.slice(existing.end)
+    );
   }
   if (doc.rootCloseOffset === undefined) {
     throw new Error('Invalid .resx file: missing </root>.');
@@ -167,8 +169,10 @@ export function renameResxEntry(text: string, oldKey: string, newKey: string): s
 }
 
 export function createResx(eol = '\n'): string {
-  const reader = 'System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089';
-  const writer = 'System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089';
+  const reader =
+    'System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089';
+  const writer =
+    'System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089';
   return [
     '<?xml version="1.0" encoding="utf-8"?>',
     '<root>',

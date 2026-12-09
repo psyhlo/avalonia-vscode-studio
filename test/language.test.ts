@@ -7,7 +7,14 @@ import { classifyControl, findThemeDefinitions, insertControlEdits, isIncludedBy
 import { formatColor, parseColor } from '../src/language/colors';
 import { outlineCSharp } from '../src/language/csharpOutline';
 import { geometryBounds, geometryToSvg } from '../src/language/geometry';
-import { canWrapWith, elementsForRange, extractToUserControl, WRAP_CONTAINERS, wireViewModel, wrapWith } from '../src/language/refactorings';
+import {
+  canWrapWith,
+  elementsForRange,
+  extractToUserControl,
+  WRAP_CONTAINERS,
+  wireViewModel,
+  wrapWith,
+} from '../src/language/refactorings';
 import { applyEdits } from '../src/xaml/xmlTokenizer';
 import { AvaloniaSchema, type SchemaData } from '../src/language/schema';
 import { fixture } from './helpers';
@@ -82,7 +89,9 @@ describe('AXAML cursor context', () => {
 
   it('detects attribute values and markup extensions', () => {
     const plain = ctx('<Button HorizontalAlignment="Ce|"/>');
-    assert.ok(plain.kind === 'attributeValue' && plain.attribute.name === 'HorizontalAlignment' && plain.valueBefore === 'Ce' && !plain.markup);
+    assert.ok(
+      plain.kind === 'attributeValue' && plain.attribute.name === 'HorizontalAlignment' && plain.valueBefore === 'Ce' && !plain.markup,
+    );
     const binding = ctx('<TextBox Text="{Binding Gree|}"/>');
     assert.ok(binding.kind === 'attributeValue');
     assert.deepEqual(binding.kind === 'attributeValue' && binding.markup, { kind: 'bindingPath', extension: 'Binding', path: 'Gree' });
@@ -91,10 +100,23 @@ describe('AXAML cursor context', () => {
   it('parses markup extension contexts', () => {
     assert.deepEqual(markupContext('{Bin'), { kind: 'extensionName', partial: 'Bin' });
     assert.deepEqual(markupContext('{StaticResource Acc'), { kind: 'resourceKey', extension: 'StaticResource', partial: 'Acc' });
-    assert.deepEqual(markupContext('{CompiledBinding Path=User.Na'), { kind: 'bindingPath', extension: 'CompiledBinding', path: 'User.Na' });
-    assert.deepEqual(markupContext('{Binding Name, Mode=Two'), { kind: 'namedArgument', extension: 'Binding', argument: 'Mode', partial: 'Two' });
+    assert.deepEqual(markupContext('{CompiledBinding Path=User.Na'), {
+      kind: 'bindingPath',
+      extension: 'CompiledBinding',
+      path: 'User.Na',
+    });
+    assert.deepEqual(markupContext('{Binding Name, Mode=Two'), {
+      kind: 'namedArgument',
+      extension: 'Binding',
+      argument: 'Mode',
+      partial: 'Two',
+    });
     assert.deepEqual(markupContext('{x:Static lang:Strings.Ma'), { kind: 'staticMember', partial: 'lang:Strings.Ma' });
-    assert.deepEqual(markupContext('{Binding Name, Converter={StaticResource Co'), { kind: 'resourceKey', extension: 'StaticResource', partial: 'Co' });
+    assert.deepEqual(markupContext('{Binding Name, Converter={StaticResource Co'), {
+      kind: 'resourceKey',
+      extension: 'StaticResource',
+      partial: 'Co',
+    });
     assert.equal(markupContext('{}{literal'), undefined);
     assert.equal(markupContext('{Binding A}'), undefined);
   });
@@ -119,7 +141,10 @@ describe('C# outline', () => {
     assert.equal(vm.name, 'MainViewModel');
     assert.equal(vm.namespace, 'MvvmApp.ViewModels');
     assert.deepEqual(vm.baseTypes, ['ViewModelBase']);
-    assert.deepEqual(vm.members.map((m) => `${m.kind}:${m.name}:${m.type}`), ['property:Greeting:string']);
+    assert.deepEqual(
+      vm.members.map((m) => `${m.kind}:${m.name}:${m.type}`),
+      ['property:Greeting:string'],
+    );
   });
 
   it('reads fields, commands, methods, events and Avalonia properties', () => {
@@ -151,11 +176,24 @@ namespace App.Controls
     assert.deepEqual(vm.baseTypes, ['ObservableObject', 'IDisposable']);
     assert.deepEqual(
       vm.members.filter((m) => m.kind !== 'field').map((m) => `${m.kind}:${m.name}`),
-      ['property:UserName', 'property:Items', 'property:Count', 'property:Title', 'method:LoginAsync', 'command:LoginCommand', 'event:Changed', 'method:Dispose', 'method:OnClick'],
+      [
+        'property:UserName',
+        'property:Items',
+        'property:Count',
+        'property:Title',
+        'method:LoginAsync',
+        'command:LoginCommand',
+        'event:Changed',
+        'method:Dispose',
+        'method:OnClick',
+      ],
     );
     assert.equal(vm.members.find((m) => m.name === 'Items')?.type, 'ObservableCollection<Item>');
     assert.equal(vm.members.find((m) => m.name === 'OnClick')?.parameters, 'object? sender, RoutedEventArgs e');
-    assert.deepEqual(badge.members.filter((m) => m.kind === 'avaloniaProperty').map((m) => m.name), ['Text', 'Count']);
+    assert.deepEqual(
+      badge.members.filter((m) => m.kind === 'avaloniaProperty').map((m) => m.name),
+      ['Text', 'Count'],
+    );
   });
 });
 
@@ -212,9 +250,15 @@ describe('refactorings', () => {
     const atCursor = elementsForRange(view, view.indexOf('Text="'), view.indexOf('Text="'))!;
     assert.equal(atCursor.elements[0].tag.name, 'TextBlock');
     const both = elementsForRange(view, view.indexOf('<TextBlock') + 3, view.indexOf('</Button>') - 2)!;
-    assert.deepEqual(both.elements.map((e) => e.tag.name), ['TextBlock', 'Button']);
+    assert.deepEqual(
+      both.elements.map((e) => e.tag.name),
+      ['TextBlock', 'Button'],
+    );
     assert.equal(elementsForRange(view, 2, 2), undefined, 'root is not wrappable');
-    assert.equal(elementsForRange(view, view.indexOf('Button.Flyout') + 2, view.indexOf('Button.Flyout') + 2)?.elements[0].tag.name, 'Button');
+    assert.equal(
+      elementsForRange(view, view.indexOf('Button.Flyout') + 2, view.indexOf('Button.Flyout') + 2)?.elements[0].tag.name,
+      'Button',
+    );
   });
 
   it('wraps with a container keeping indentation', () => {
@@ -225,7 +269,16 @@ describe('refactorings', () => {
     const result = applyEdits(view, [wrapWith(view, selection, grid)]);
     assert.ok(
       result.includes(
-        ['    <StackPanel>', '        <Grid>', '            <TextBlock Text="{Binding Title}" />', '            <Button Content="OK">', '                <Button.Flyout><Flyout /></Button.Flyout>', '            </Button>', '        </Grid>', '    </StackPanel>'].join('\n'),
+        [
+          '    <StackPanel>',
+          '        <Grid>',
+          '            <TextBlock Text="{Binding Title}" />',
+          '            <Button Content="OK">',
+          '                <Button.Flyout><Flyout /></Button.Flyout>',
+          '            </Button>',
+          '        </Grid>',
+          '    </StackPanel>',
+        ].join('\n'),
       ),
       result,
     );
@@ -257,10 +310,14 @@ describe('refactorings', () => {
   });
 
   it('wires a ViewModel into a view without one', () => {
-    const plain = '<UserControl xmlns="https://github.com/avaloniaui"\n             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n             x:Class="App.Views.Login">\n    <TextBlock />\n</UserControl>';
+    const plain =
+      '<UserControl xmlns="https://github.com/avaloniaui"\n             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n             x:Class="App.Views.Login">\n    <TextBlock />\n</UserControl>';
     const result = wireViewModel(plain, { name: 'LoginViewModel', namespace: 'App.ViewModels' });
     assert.match(result, /xmlns:vm="using:App.ViewModels"/);
-    assert.match(result, /x:Class="App.Views.Login" x:DataType="vm:LoginViewModel">\n {4}<Design.DataContext>\n {8}<vm:LoginViewModel \/>\n {4}<\/Design.DataContext>\n\n {4}<TextBlock \/>/);
+    assert.match(
+      result,
+      /x:Class="App.Views.Login" x:DataType="vm:LoginViewModel">\n {4}<Design.DataContext>\n {8}<vm:LoginViewModel \/>\n {4}<\/Design.DataContext>\n\n {4}<TextBlock \/>/,
+    );
     assert.equal(wireViewModel(result, { name: 'LoginViewModel', namespace: 'App.ViewModels' }), result, 'idempotent');
   });
 });
@@ -281,7 +338,9 @@ public class Badge : TemplatedControl
 }`);
     const props = badge.members.filter((m) => m.kind === 'avaloniaProperty').map((m) => `${m.propertyKind}:${m.name}:${m.type}`);
     assert.deepEqual(props, ['styled:Text:string?', 'direct:Count:int', 'attached:IsHot:bool']);
-    const ctors = badge.members.filter((m) => m.kind === 'constructor').map((m) => `${m.isStatic ? 'static' : 'instance'}(${m.parameters})`);
+    const ctors = badge.members
+      .filter((m) => m.kind === 'constructor')
+      .map((m) => `${m.isStatic ? 'static' : 'instance'}(${m.parameters})`);
     assert.deepEqual(ctors, ['static()', 'instance(IService service)']);
     assert.ok(badge.members.find((m) => m.name === 'Render')?.isOverride);
   });
@@ -298,7 +357,8 @@ public class Badge : TemplatedControl
   });
 
   it('finds ControlThemes and Styles targeting project types', () => {
-    const themes = findThemeDefinitions(`<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:App.Controls">
+    const themes =
+      findThemeDefinitions(`<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:App.Controls">
   <ControlTheme x:Key="{x:Type controls:Badge}" TargetType="controls:Badge" />
   <ControlTheme x:Key="Pill" TargetType="{x:Type controls:Badge}" />
   <Styles><Style Selector="controls|Gauge /template/ Border"/></Styles>
@@ -311,12 +371,18 @@ public class Badge : TemplatedControl
   });
 
   it('detects App.axaml includes and inserts controls with an xmlns', () => {
-    const app = fixture('mvvm', 'App.axaml').replace('<FluentTheme />', '<FluentTheme />\n<StyleInclude Source="avares://MvvmApp/Themes/Generic.axaml" />');
+    const app = fixture('mvvm', 'App.axaml').replace(
+      '<FluentTheme />',
+      '<FluentTheme />\n<StyleInclude Source="avares://MvvmApp/Themes/Generic.axaml" />',
+    );
     assert.ok(isIncludedBy(app, 'Themes/Generic.axaml'));
     assert.ok(!isIncludedBy(app, 'Themes/Other.axaml'));
     const view = '<UserControl xmlns="https://github.com/avaloniaui"\n             x:Class="App.Views.Main">\n    \n</UserControl>';
     const { edits, prefix } = insertControlEdits(view, view.indexOf('    \n') + 4, { name: 'Badge', namespace: 'App.Controls' });
     assert.equal(prefix, 'local');
-    assert.equal(applyEdits(view, edits), '<UserControl xmlns="https://github.com/avaloniaui"\n             xmlns:local="using:App.Controls"\n             x:Class="App.Views.Main">\n    <local:Badge />\n</UserControl>');
+    assert.equal(
+      applyEdits(view, edits),
+      '<UserControl xmlns="https://github.com/avaloniaui"\n             xmlns:local="using:App.Controls"\n             x:Class="App.Views.Main">\n    <local:Badge />\n</UserControl>',
+    );
   });
 });

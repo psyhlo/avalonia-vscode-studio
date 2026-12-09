@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  appRegistrationFor,
-  csharpFile,
-  generateCodeBehind,
-  generateItem,
-  generateViewModel,
-  withEol,
-} from '../src/scaffolding/templates';
+import { appRegistrationFor, csharpFile, generateCodeBehind, generateItem, generateViewModel, withEol } from '../src/scaffolding/templates';
 import { fixture } from './helpers';
 
 describe('item templates', () => {
@@ -69,7 +62,10 @@ describe('item templates', () => {
 
   it('generates a TemplatedControl with a ControlTheme (11+) or Styles (0.10)', () => {
     const modern = generateItem('templatedControl', { className: 'Badge', namespace: 'App.Controls', fileScopedNamespace: true });
-    assert.deepEqual(modern.map((f) => f.fileName), ['Badge.cs', 'Badge.axaml']);
+    assert.deepEqual(
+      modern.map((f) => f.fileName),
+      ['Badge.cs', 'Badge.axaml'],
+    );
     assert.match(modern[1].content, /<ControlTheme x:Key="\{x:Type controls:Badge\}" TargetType="controls:Badge">/);
     assert.match(modern[1].content, /xmlns:controls="using:App\.Controls"/);
     assert.match(modern[0].content, /public class Badge : TemplatedControl/);
@@ -81,8 +77,14 @@ describe('item templates', () => {
   });
 
   it('generates resource dictionaries and styles', () => {
-    assert.match(generateItem('resourceDictionary', { className: 'Colors', namespace: 'A', fileScopedNamespace: true })[0].content, /<!-- Add Resources Here -->/);
-    assert.match(generateItem('styles', { className: 'Styles', namespace: 'A', fileScopedNamespace: true })[0].content, /<Design\.PreviewWith>/);
+    assert.match(
+      generateItem('resourceDictionary', { className: 'Colors', namespace: 'A', fileScopedNamespace: true })[0].content,
+      /<!-- Add Resources Here -->/,
+    );
+    assert.match(
+      generateItem('styles', { className: 'Styles', namespace: 'A', fileScopedNamespace: true })[0].content,
+      /<Design\.PreviewWith>/,
+    );
     assert.equal(appRegistrationFor('styles'), 'styleInclude');
     assert.equal(appRegistrationFor('resourceDictionary'), 'resourceInclude');
     assert.equal(appRegistrationFor('window'), undefined);

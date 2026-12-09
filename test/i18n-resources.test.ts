@@ -19,13 +19,25 @@ import { createResx, generateDesigner, parseDesigner, parseResx, removeResxEntry
 import type { LocalizationTarget } from '../src/i18n/types';
 import { fixture } from './helpers';
 
-const RESX: LocalizationTarget = { format: 'resx', namespace: 'MvvmApp.Lang', className: 'Strings', xmlnsPrefix: 'lang', localizerClass: 'Localizer' };
+const RESX: LocalizationTarget = {
+  format: 'resx',
+  namespace: 'MvvmApp.Lang',
+  className: 'Strings',
+  xmlnsPrefix: 'lang',
+  localizerClass: 'Localizer',
+};
 const AXAML: LocalizationTarget = { ...RESX, format: 'axaml' };
 
 describe('keys', () => {
   it('generates semantic keys from context', () => {
-    assert.equal(generateKey({ view: 'MainWindow', element: 'SubmitButton', property: 'Content', text: 'Submit' }), 'MainWindow_SubmitButton_Content');
-    assert.equal(generateKey({ view: 'LoginView', element: 'TextBox', property: 'Watermark', text: 'User name' }), 'LoginView_TextBox_Watermark');
+    assert.equal(
+      generateKey({ view: 'MainWindow', element: 'SubmitButton', property: 'Content', text: 'Submit' }),
+      'MainWindow_SubmitButton_Content',
+    );
+    assert.equal(
+      generateKey({ view: 'LoginView', element: 'TextBox', property: 'Watermark', text: 'User name' }),
+      'LoginView_TextBox_Watermark',
+    );
     assert.equal(generateKey({ view: 'MainWindow', property: 'ToolTip.Tip', text: 'Hi' }), 'MainWindow_ToolTipTip');
     assert.equal(generateKey({ view: 'MainViewModel', text: 'Welcome to Avalonia!' }), 'MainViewModel_WelcomeToAvalonia');
     assert.equal(generateKey({ view: 'Main', text: 'Hello {0}' }, '{View}_{Text}'), 'Main_Hello');
@@ -46,17 +58,29 @@ describe('resx', () => {
     let text = createResx('\r\n');
     text = setResxValue(text, 'Greeting', 'Hello & <welcome>');
     text = setResxValue(text, 'Farewell', 'Bye');
-    assert.match(text, / {2}<data name="Greeting" xml:space="preserve">\r\n {4}<value>Hello &amp; &lt;welcome&gt;<\/value>\r\n {2}<\/data>\r\n {2}<data name="Farewell"/);
+    assert.match(
+      text,
+      / {2}<data name="Greeting" xml:space="preserve">\r\n {4}<value>Hello &amp; &lt;welcome&gt;<\/value>\r\n {2}<\/data>\r\n {2}<data name="Farewell"/,
+    );
     assert.ok(!/(?<!\r)\n/.test(text), 'keeps CRLF');
 
     text = setResxValue(text, 'Greeting', 'Hi');
     let doc = parseResx(text);
-    assert.deepEqual(doc.entries.map((e) => [e.key, e.value]), [['Greeting', 'Hi'], ['Farewell', 'Bye']]);
+    assert.deepEqual(
+      doc.entries.map((e) => [e.key, e.value]),
+      [
+        ['Greeting', 'Hi'],
+        ['Farewell', 'Bye'],
+      ],
+    );
 
     text = renameResxEntry(text, 'Farewell', 'Goodbye');
     text = removeResxEntry(text, 'Greeting');
     doc = parseResx(text);
-    assert.deepEqual(doc.entries.map((e) => [e.key, e.value]), [['Goodbye', 'Bye']]);
+    assert.deepEqual(
+      doc.entries.map((e) => [e.key, e.value]),
+      [['Goodbye', 'Bye']],
+    );
     assert.ok(text.endsWith('  </data>\r\n</root>\r\n'));
   });
 
@@ -66,7 +90,13 @@ describe('resx', () => {
   <data name="Logo" type="System.Resources.ResXFileRef, System.Windows.Forms"><value>logo.png;System.Byte[]</value></data>
 </root>`;
     const entries = parseResx(text).entries;
-    assert.deepEqual(entries.map((e) => [e.key, e.comment, e.isString]), [['Title', 'Window title', true], ['Logo', undefined, false]]);
+    assert.deepEqual(
+      entries.map((e) => [e.key, e.comment, e.isString]),
+      [
+        ['Title', 'Window title', true],
+        ['Logo', undefined, false],
+      ],
+    );
   });
 
   it('generates a strongly typed designer class and reads it back', () => {
@@ -101,7 +131,13 @@ describe('AXAML string dictionaries', () => {
     assert.ok(text.includes('<x:String x:Key="Spaced" xml:space="preserve">  padded  </x:String>'));
     text = setDictionaryValue(text, 'Greeting', 'Hi');
     text = renameDictionaryEntry(text, 'Spaced', 'Padded');
-    assert.deepEqual(parseStringDictionary(text).entries.map((e) => [e.key, e.value]), [['Greeting', 'Hi'], ['Padded', '  padded  ']]);
+    assert.deepEqual(
+      parseStringDictionary(text).entries.map((e) => [e.key, e.value]),
+      [
+        ['Greeting', 'Hi'],
+        ['Padded', '  padded  '],
+      ],
+    );
     text = removeDictionaryEntry(text, 'Greeting');
     assert.equal(
       text,
@@ -110,8 +146,15 @@ describe('AXAML string dictionaries', () => {
   });
 
   it('reads sys:String entries written by hand', () => {
-    const text = '<ResourceDictionary xmlns:sys="using:System" xmlns:x="x"><sys:String x:Key="A">One</sys:String><sys:String x:Key="Empty"/></ResourceDictionary>';
-    assert.deepEqual(parseStringDictionary(text).entries.map((e) => [e.key, e.value]), [['A', 'One'], ['Empty', '']]);
+    const text =
+      '<ResourceDictionary xmlns:sys="using:System" xmlns:x="x"><sys:String x:Key="A">One</sys:String><sys:String x:Key="Empty"/></ResourceDictionary>';
+    assert.deepEqual(
+      parseStringDictionary(text).entries.map((e) => [e.key, e.value]),
+      [
+        ['A', 'One'],
+        ['Empty', ''],
+      ],
+    );
   });
 });
 
@@ -121,13 +164,19 @@ describe('refactoring', () => {
     const items = scanAxaml(text).map((candidate) => ({ candidate, key: 'MainWindow_Title' }));
     const result = rewriteAxaml(text, items, RESX);
     assert.match(result, /Title="\{x:Static lang:Strings\.MainWindow_Title\}"/);
-    assert.match(result, /xmlns:mc="http:\/\/schemas\.openxmlformats\.org\/markup-compatibility\/2006"\r?\n {8}xmlns:lang="using:MvvmApp\.Lang"/);
+    assert.match(
+      result,
+      /xmlns:mc="http:\/\/schemas\.openxmlformats\.org\/markup-compatibility\/2006"\r?\n {8}xmlns:lang="using:MvvmApp\.Lang"/,
+    );
   });
 
   it('moves element text into the content attribute', () => {
     const text = '<UserControl xmlns="https://github.com/avaloniaui">\n  <Button Name="Ok">\n    Sign in\n  </Button>\n</UserControl>';
     const [candidate] = scanAxaml(text);
-    assert.equal(rewriteAxaml(text, [{ candidate, key: 'K' }], AXAML), '<UserControl xmlns="https://github.com/avaloniaui">\n  <Button Name="Ok" Content="{DynamicResource K}"></Button>\n</UserControl>');
+    assert.equal(
+      rewriteAxaml(text, [{ candidate, key: 'K' }], AXAML),
+      '<UserControl xmlns="https://github.com/avaloniaui">\n  <Button Name="Ok" Content="{DynamicResource K}"></Button>\n</UserControl>',
+    );
   });
 
   it('reuses an existing xmlns for the namespace and avoids prefix clashes', () => {
@@ -140,7 +189,8 @@ describe('refactoring', () => {
   });
 
   it('rewrites C# with string.Format and adds the using', () => {
-    const text = 'using System;\n\nnamespace MvvmApp.Views;\n\npublic class V { void M() { StatusText = $"Hello {name}"; Title = "Main"; } }\n';
+    const text =
+      'using System;\n\nnamespace MvvmApp.Views;\n\npublic class V { void M() { StatusText = $"Hello {name}"; Title = "Main"; } }\n';
     const items = scanCSharp(text).candidates.map((candidate, i) => ({ candidate, key: `K${i}` }));
     assert.equal(
       rewriteCSharp(text, items, RESX),
@@ -161,15 +211,28 @@ describe('refactoring', () => {
 
   it('finds usages in AXAML and C#', () => {
     const axaml = '<TextBlock Text="{x:Static lang:Strings.Greeting}" Tag="{DynamicResource Farewell}"/>';
-    assert.deepEqual(findUsages(axaml, 'axaml', RESX).map((u) => [u.key, axaml.slice(u.start, u.end)]), [['Greeting', 'Greeting'], ['Farewell', 'Farewell']]);
+    assert.deepEqual(
+      findUsages(axaml, 'axaml', RESX).map((u) => [u.key, axaml.slice(u.start, u.end)]),
+      [
+        ['Greeting', 'Greeting'],
+        ['Farewell', 'Farewell'],
+      ],
+    );
     const cs = 'var a = Strings.Greeting; var b = Localizer.Get("Farewell"); var c = Strings.ResourceManager.GetString("Other");';
-    assert.deepEqual(findUsages(cs, 'csharp', RESX).map((u) => u.key), ['Greeting', 'ResourceManager', 'Farewell', 'Other']);
+    assert.deepEqual(
+      findUsages(cs, 'csharp', RESX).map((u) => u.key),
+      ['Greeting', 'ResourceManager', 'Farewell', 'Other'],
+    );
   });
 });
 
 describe('csv and cultures', () => {
   it('round-trips quoted fields', () => {
-    const rows = [['key', 'en', 'bg-BG'], ['A', 'Hello, "world"', 'Здравей\nсвят'], ['B', ' padded', '']];
+    const rows = [
+      ['key', 'en', 'bg-BG'],
+      ['A', 'Hello, "world"', 'Здравей\nсвят'],
+      ['B', ' padded', ''],
+    ];
     assert.deepEqual(parseCsv(toCsv(rows)), rows);
   });
 
@@ -203,7 +266,8 @@ describe('auto-translate validation', () => {
 
 describe('csproj resx registration', () => {
   it('adds generator items once', () => {
-    const csproj = '<Project Sdk="Microsoft.NET.Sdk">\r\n  <PropertyGroup>\r\n    <TargetFramework>net10.0</TargetFramework>\r\n  </PropertyGroup>\r\n</Project>\r\n';
+    const csproj =
+      '<Project Sdk="Microsoft.NET.Sdk">\r\n  <PropertyGroup>\r\n    <TargetFramework>net10.0</TargetFramework>\r\n  </PropertyGroup>\r\n</Project>\r\n';
     const updated = ensureResxDesignerItems(csproj, 'Lang/Strings.resx')!;
     assert.match(updated, /<EmbeddedResource Update="Lang\\Strings\.resx">\r\n {6}<Generator>PublicResXFileCodeGenerator<\/Generator>/);
     assert.match(updated, /<Compile Update="Lang\\Strings\.Designer\.cs">/);

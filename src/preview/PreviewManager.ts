@@ -13,11 +13,28 @@ import type { Logger } from '../util/logger';
 import { ProcessCancelledError } from '../util/process';
 import { displayPath, exists, readText, relativeUriPath } from '../util/workspace';
 import { lineColumnAt } from '../xaml/xmlTokenizer';
-import { InputModifier, MouseButton, pointerMoved, pointerPressed, pointerReleased, scroll, textInput, type FrameData } from './designerProtocol';
+import {
+  InputModifier,
+  MouseButton,
+  pointerMoved,
+  pointerPressed,
+  pointerReleased,
+  scroll,
+  textInput,
+  type FrameData,
+} from './designerProtocol';
 import { DesignerSession } from './DesignerSession';
-import { applySandbox, controlsMentioned, elementFullName, isolatedControlXaml, usedTypes, type ResourceIncludeRef } from './DesignTimeSandbox';
+import {
+  applySandbox,
+  controlsMentioned,
+  elementFullName,
+  isolatedControlXaml,
+  usedTypes,
+  type ResourceIncludeRef,
+} from './DesignTimeSandbox';
 import {
   DEVICE_PRESETS,
+  sanitizePreviewSettings,
   type HostStatus,
   type HostToPreview,
   type PreviewModifier,
@@ -54,10 +71,15 @@ export type PreviewStateChange =
   | { readonly kind: 'wireframes'; readonly items: readonly WireframeItem[] };
 
 /** What the preview shows: an AXAML document, or a C# control rendered in a generated host. */
-type PreviewSource = { readonly kind: 'document'; readonly document: vscode.TextDocument } | { readonly kind: 'control'; readonly control: CustomControl };
+type PreviewSource =
+  { readonly kind: 'document'; readonly document: vscode.TextDocument } | { readonly kind: 'control'; readonly control: CustomControl };
 
 function isPreviewable(document: vscode.TextDocument | undefined): document is vscode.TextDocument {
-  return !!document && document.uri.scheme === 'file' && (document.languageId === AXAML_LANGUAGE_ID || /\.(axaml|xaml|paml)$/i.test(document.uri.path));
+  return (
+    !!document &&
+    document.uri.scheme === 'file' &&
+    (document.languageId === AXAML_LANGUAGE_ID || /\.(axaml|xaml|paml)$/i.test(document.uri.path))
+  );
 }
 
 function sourceUri(source: PreviewSource): vscode.Uri {
@@ -137,9 +159,13 @@ export class PreviewManager implements vscode.Disposable {
       vscode.window.onDidChangeActiveTextEditor((editor) => {
         if (isPreviewable(editor?.document)) {
           if (this.panel) {
-            void this.show({ kind: 'document', document: editor!.document }, false).catch((error) => this.logger.error('Preview switch failed', error));
+            void this.show({ kind: 'document', document: editor!.document }, false).catch((error) =>
+              this.logger.error('Preview switch failed', error),
+            );
           } else if (config.section().get<boolean>('preview.autoOpen', false)) {
-            void this.open(editor!.document, vscode.ViewColumn.Beside).catch((error) => this.logger.error('Preview auto-open failed', error));
+            void this.open(editor!.document, vscode.ViewColumn.Beside).catch((error) =>
+              this.logger.error('Preview auto-open failed', error),
+            );
           }
         }
       }),
@@ -196,7 +222,12 @@ export class PreviewManager implements vscode.Disposable {
         const control =
           controls.length === 1
             ? controls[0]
-            : (await vscode.window.showQuickPick(controls.map((c) => ({ label: c.name, description: c.baseType, control: c })), { title: 'Preview which control?' }))?.control;
+            : (
+                await vscode.window.showQuickPick(
+                  controls.map((c) => ({ label: c.name, description: c.baseType, control: c })),
+                  { title: 'Preview which control?' },
+                )
+              )?.control;
         if (control) {
           await this.openControl(control, column);
         }
@@ -246,7 +277,9 @@ export class PreviewManager implements vscode.Disposable {
     const previous = this.stopSession();
     await previous?.disposeAndWait();
     if (previousTarget) {
-      await fs.rm(shadowDirectoryFor(path.dirname(previousTarget.targetPath), this.shadowRoot()), { recursive: true, force: true }).catch(() => undefined);
+      await fs
+        .rm(shadowDirectoryFor(path.dirname(previousTarget.targetPath), this.shadowRoot()), { recursive: true, force: true })
+        .catch(() => undefined);
     }
     this.target = undefined;
     this.broken.clear();
@@ -266,11 +299,16 @@ export class PreviewManager implements vscode.Disposable {
       this.panel.reveal(column, true);
       return;
     }
-    const panel = vscode.window.createWebviewPanel('avalonia.preview', 'Avalonia Preview', { viewColumn: column, preserveFocus: true }, {
-      enableScripts: true,
-      retainContextWhenHidden: true,
-      localResourceRoots: webviewRoots(this.context.extensionUri),
-    });
+    const panel = vscode.window.createWebviewPanel(
+      'avalonia.preview',
+      'Avalonia Preview',
+      { viewColumn: column, preserveFocus: true },
+      {
+        enableScripts: true,
+        retainContextWhenHidden: true,
+        localResourceRoots: webviewRoots(this.context.extensionUri),
+      },
+    );
     panel.iconPath = {
       light: vscode.Uri.joinPath(this.context.extensionUri, 'media', 'avalonia-light.svg'),
       dark: vscode.Uri.joinPath(this.context.extensionUri, 'media', 'avalonia-dark.svg'),
@@ -281,7 +319,9 @@ export class PreviewManager implements vscode.Disposable {
       panel.webview.onDidReceiveMessage((message: PreviewToHost) => {
         void this.handle(message).catch((error) => this.logger.error('Preview message handling failed', error));
       }),
-      panel.onDidChangeViewState((event) => void vscode.commands.executeCommand('setContext', ContextKeys.previewActive, event.webviewPanel.active)),
+      panel.onDidChangeViewState(
+        (event) => void vscode.commands.executeCommand('setContext', ContextKeys.previewActive, event.webviewPanel.active),
+      ),
       panel.onDidDispose(() => {
         vscode.Disposable.from(...this.panelDisposables).dispose();
         this.panelDisposables = [];
@@ -306,7 +346,13 @@ export class PreviewManager implements vscode.Disposable {
     this.post({ type: 'status', status, message });
     this.stateEmitter.fire({ kind: 'status', status, message });
     const host: HostStatus =
-      status === 'building' ? 'compiling' : status === 'error' ? 'error' : status === 'ready' || status === 'stale' ? 'ready' : this.hostStatus;
+      status === 'building'
+        ? 'compiling'
+        : status === 'error'
+          ? 'error'
+          : status === 'ready' || status === 'stale'
+            ? 'ready'
+            : this.hostStatus;
     this.setHostStatus(host, message);
   }
 
@@ -335,7 +381,8 @@ export class PreviewManager implements vscode.Disposable {
 
   /** Switches the preview to `source`, restarting the host only when the host project changes. */
   private async show(source: PreviewSource, force: boolean): Promise<void> {
-    const sameSource = this.source && sourceUri(this.source).toString() === sourceUri(source).toString() && this.source.kind === source.kind;
+    const sameSource =
+      this.source && sourceUri(this.source).toString() === sourceUri(source).toString() && this.source.kind === source.kind;
     if (!force && sameSource) {
       return;
     }
@@ -344,7 +391,8 @@ export class PreviewManager implements vscode.Disposable {
     this.translations = undefined;
     this.retries = 0;
     if (this.panel) {
-      this.panel.title = source.kind === 'document' ? `Preview ${path.posix.basename(source.document.uri.path)}` : `Preview ${source.control.name}`;
+      this.panel.title =
+        source.kind === 'document' ? `Preview ${path.posix.basename(source.document.uri.path)}` : `Preview ${source.control.name}`;
     }
     if (!vscode.workspace.isTrusted) {
       await this.sendConfig();
@@ -371,7 +419,9 @@ export class PreviewManager implements vscode.Disposable {
     if (this.disposed || this.source !== source) {
       return;
     }
-    this.logger.trace(`Preview: ${this.session?.isRunning ? 'updating the running host' : this.starting ? 'waiting for the host that is starting' : 'starting a host'}`);
+    this.logger.trace(
+      `Preview: ${this.session?.isRunning ? 'updating the running host' : this.starting ? 'waiting for the host that is starting' : 'starting a host'}`,
+    );
     await this.ensureSession(false);
   }
 
@@ -380,7 +430,8 @@ export class PreviewManager implements vscode.Disposable {
     if (!source) {
       return;
     }
-    const file = source.kind === 'document' ? displayPath(source.document.uri) : `${source.control.name} (${displayPath(source.control.uri)})`;
+    const file =
+      source.kind === 'document' ? displayPath(source.document.uri) : `${source.control.name} (${displayPath(source.control.uri)})`;
     let cultures: { value: string; label: string }[] = [{ value: '', label: 'Default language' }];
     if (!vscode.workspace.isTrusted) {
       this.post({ type: 'config', file, project: '', cultures, settings: this.settings });
@@ -524,7 +575,13 @@ export class PreviewManager implements vscode.Disposable {
     session.on('exit', ({ code, output }) => {
       if (this.session === session) {
         this.session = undefined;
-        this.problem({ kind: 'host', title: 'The previewer stopped', message: `The designer process exited with code ${code}.`, details: output, action: 'rebuild' });
+        this.problem({
+          kind: 'host',
+          title: 'The previewer stopped',
+          message: `The designer process exited with code ${code}.`,
+          details: output,
+          action: 'rebuild',
+        });
         this.setStatus('error', 'The designer process stopped');
       }
     });
@@ -542,7 +599,13 @@ export class PreviewManager implements vscode.Disposable {
     await this.sendXaml();
   }
 
-  private async onResult(result: { error?: string; exceptionType?: string; message?: string; line?: number; column?: number }): Promise<void> {
+  private async onResult(result: {
+    error?: string;
+    exceptionType?: string;
+    message?: string;
+    line?: number;
+    column?: number;
+  }): Promise<void> {
     if (!result.error) {
       this.retries = 0;
       const wireframes = await this.wireframeItems();
@@ -557,7 +620,10 @@ export class PreviewManager implements vscode.Disposable {
       } else if (!this.building) {
         this.problem(undefined);
       }
-      this.setStatus(this.stale ? 'stale' : 'ready', this.stale ? 'Code changed since the last build. Rebuild to update the preview.' : undefined);
+      this.setStatus(
+        this.stale ? 'stale' : 'ready',
+        this.stale ? 'Code changed since the last build. Rebuild to update the preview.' : undefined,
+      );
       return;
     }
     // A custom control failed to instantiate: render it as a wireframe and try again.
@@ -566,7 +632,10 @@ export class PreviewManager implements vscode.Disposable {
       const culprits = controlsMentioned(result.error, candidates);
       if (culprits.length > 0) {
         this.retries++;
-        const reason = (result.message ?? result.error).split(/\r?\n/)[0].replace(/^.*?Exception:\s*/, '').slice(0, 160);
+        const reason = (result.message ?? result.error)
+          .split(/\r?\n/)[0]
+          .replace(/^.*?Exception:\s*/, '')
+          .slice(0, 160);
         culprits.forEach((name) => this.broken.set(name, reason));
         this.logger.info(`Preview: rendering ${culprits.join(', ')} as wireframe (${reason})`);
         await this.sendXaml();
@@ -613,7 +682,17 @@ export class PreviewManager implements vscode.Disposable {
         { location: vscode.ProgressLocation.Window, title: `$(sync~spin) Avalonia: building ${target.host.name}` },
         () =>
           this.dotnet.run(
-            ['build', target.host.uri.fsPath, '-f', target.framework, '-nologo', '-v', 'q', '-clp:NoSummary', ...(noIncremental ? ['--no-incremental'] : [])],
+            [
+              'build',
+              target.host.uri.fsPath,
+              '-f',
+              target.framework,
+              '-nologo',
+              '-v',
+              'q',
+              '-clp:NoSummary',
+              ...(noIncremental ? ['--no-incremental'] : []),
+            ],
             { cwd: target.host.dirUri.fsPath, token: cancellation.token, echo: true, timeoutMs: 600_000 },
           ),
       );
@@ -670,7 +749,10 @@ export class PreviewManager implements vscode.Disposable {
     for (const control of await this.registry.controls()) {
       const error = errorFiles.get(path.normalize(control.uri.fsPath).toLowerCase());
       if (error) {
-        this.broken.set(control.fullName, `build error ${error.code ?? ''} at line ${error.line ?? '?'}: ${error.message}`.replace(/\s+/g, ' '));
+        this.broken.set(
+          control.fullName,
+          `build error ${error.code ?? ''} at line ${error.line ?? '?'}: ${error.message}`.replace(/\s+/g, ' '),
+        );
       }
     }
   }
@@ -703,7 +785,9 @@ export class PreviewManager implements vscode.Disposable {
     if (!this.target || !/\.(cs|csproj|resx)$/i.test(document.uri.path)) {
       return;
     }
-    const dirs = [this.target.owner.dirUri.fsPath, this.target.host.dirUri.fsPath].map((d) => d.replace(/[\\/]+$/, '').toLowerCase() + path.sep);
+    const dirs = [this.target.owner.dirUri.fsPath, this.target.host.dirUri.fsPath].map(
+      (d) => d.replace(/[\\/]+$/, '').toLowerCase() + path.sep,
+    );
     if (!dirs.some((dir) => document.uri.fsPath.toLowerCase().startsWith(dir))) {
       return;
     }
@@ -780,7 +864,10 @@ export class PreviewManager implements vscode.Disposable {
 
   /** Theme files App.axaml does not merge of the controls in use, plus configured global preview resources. */
   private async includes(target: PreviewTarget, used: ReadonlySet<string>): Promise<ResourceIncludeRef[]> {
-    const result: ResourceIncludeRef[] = (await this.registry.unmergedThemes(used)).map((theme) => ({ source: theme.source, kind: theme.fileKind }));
+    const result: ResourceIncludeRef[] = (await this.registry.unmergedThemes(used)).map((theme) => ({
+      source: theme.source,
+      kind: theme.fileKind,
+    }));
     for (const entry of config.section(target.owner.uri).get<string[]>('preview.globalResources', [])) {
       const segments = entry
         .replace(/\\/g, '/')
@@ -802,7 +889,10 @@ export class PreviewManager implements vscode.Disposable {
         continue;
       }
       const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
-      result.push({ source: `avares://${target.owner.assemblyName}/${relative}`, kind: /<Styles\b/.test(text.slice(0, 600)) ? 'styles' : 'resources' });
+      result.push({
+        source: `avares://${target.owner.assemblyName}/${relative}`,
+        kind: /<Styles\b/.test(text.slice(0, 600)) ? 'styles' : 'resources',
+      });
     }
     return result;
   }
@@ -838,7 +928,10 @@ export class PreviewManager implements vscode.Disposable {
           ? 'High contrast needs the Fluent theme: add the Avalonia.Themes.Fluent package to preview it'
           : undefined;
     const sandbox = {
-      includes: await this.includes(target, source.kind === 'document' ? usedTypes(source.document.getText()) : new Set([source.control.fullName])),
+      includes: await this.includes(
+        target,
+        source.kind === 'document' ? usedTypes(source.document.getText()) : new Set([source.control.fullName]),
+      ),
       simpleTheme: family === 'Simple' && simpleAvailable,
       highContrast: family === 'HighContrast' && fluentAvailable,
       wireframes,
@@ -861,7 +954,9 @@ export class PreviewManager implements vscode.Disposable {
               name: control.name,
               namespace: control.namespace,
               kind: control.kind,
-              stringProperties: control.properties.filter((p) => p.kind !== 'attached' && /^string\??$/.test(p.type ?? '')).map((p) => p.name),
+              stringProperties: control.properties
+                .filter((p) => p.kind !== 'attached' && /^string\??$/.test(p.type ?? ''))
+                .map((p) => p.name),
             },
             sandbox,
           );
@@ -961,14 +1056,23 @@ export class PreviewManager implements vscode.Disposable {
     const data = new Uint8Array(frame.data.byteLength);
     data.set(frame.data);
     const panel = this.panel;
-    void panel.webview.postMessage({ type: 'frame', width: frame.width, height: frame.height, stride: frame.stride, scale: frame.dpiX / 96, data } satisfies HostToPreview).then(
-      (delivered) => {
-        if (!delivered && this.panel === panel) {
-          this.frameDone();
-        }
-      },
-      () => this.frameDone(),
-    );
+    void panel.webview
+      .postMessage({
+        type: 'frame',
+        width: frame.width,
+        height: frame.height,
+        stride: frame.stride,
+        scale: frame.dpiX / 96,
+        data,
+      } satisfies HostToPreview)
+      .then(
+        (delivered) => {
+          if (!delivered && this.panel === panel) {
+            this.frameDone();
+          }
+        },
+        () => this.frameDone(),
+      );
     // Never wait forever for the webview's acknowledgement: a lost one would freeze the preview.
     clearTimeout(this.frameWatchdog);
     this.frameWatchdog = setTimeout(() => this.frameDone(), FRAME_ACK_TIMEOUT_MS);
@@ -1021,7 +1125,9 @@ export class PreviewManager implements vscode.Disposable {
           prompt: 'Enter width × height in device-independent pixels (e.g. 1280x800)',
           value: current,
           validateInput: (value) =>
-            /^\s*(\d{2,5})\s*[x×*, ]\s*(\d{2,5})\s*$/i.test(value) ? undefined : 'Enter dimensions like 1280x800 (width and height between 50 and 10000).',
+            /^\s*(\d{2,5})\s*[x×*, ]\s*(\d{2,5})\s*$/i.test(value)
+              ? undefined
+              : 'Enter dimensions like 1280x800 (width and height between 50 and 10000).',
         });
         const match = input ? /^\s*(\d{2,5})\s*[x×*, ]\s*(\d{2,5})\s*$/i.exec(input) : null;
         if (match) {
@@ -1055,7 +1161,8 @@ export class PreviewManager implements vscode.Disposable {
           const line = Number.isFinite(message.line) ? Math.max(0, Math.trunc(message.line) - 1) : 0;
           const columnIdx = Number.isFinite(message.column) ? Math.max(0, Math.trunc(message.column!) - 1) : 0;
           const position = new vscode.Position(line, columnIdx);
-          const column = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === uri.toString())?.viewColumn ?? vscode.ViewColumn.One;
+          const column =
+            vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === uri.toString())?.viewColumn ?? vscode.ViewColumn.One;
           await vscode.window.showTextDocument(uri, { selection: new vscode.Range(position, position), viewColumn: column });
         }
         return;
@@ -1077,7 +1184,14 @@ export class PreviewManager implements vscode.Disposable {
         if (message.buttons & 2) {
           mods.push(InputModifier.RightMouseButton);
         }
-        const button = message.button === 0 ? MouseButton.Left : message.button === 2 ? MouseButton.Right : message.button === 1 ? MouseButton.Middle : MouseButton.None;
+        const button =
+          message.button === 0
+            ? MouseButton.Left
+            : message.button === 2
+              ? MouseButton.Right
+              : message.button === 1
+                ? MouseButton.Middle
+                : MouseButton.None;
         const x = Number.isFinite(message.x) ? message.x : 0;
         const y = Number.isFinite(message.y) ? message.y : 0;
         const encoded =
@@ -1118,31 +1232,4 @@ function parseModifiers(list: readonly PreviewModifier[] | undefined): InputModi
     }
   }
   return result;
-}
-
-function sanitizePreviewSettings(incoming: PreviewSettings, fallback: PreviewSettings): PreviewSettings {
-  const theme: PreviewTheme = incoming.theme === 'Light' || incoming.theme === 'Dark' || incoming.theme === 'Default' ? incoming.theme : fallback.theme;
-  const themeFamily: ThemeFamily =
-    incoming.themeFamily === 'Fluent' || incoming.themeFamily === 'Simple' || incoming.themeFamily === 'HighContrast'
-      ? incoming.themeFamily
-      : (fallback.themeFamily ?? 'Fluent');
-  const customSize =
-    incoming.customSize &&
-    Number.isFinite(incoming.customSize.width) &&
-    Number.isFinite(incoming.customSize.height) &&
-    incoming.customSize.width > 0 &&
-    incoming.customSize.height > 0
-      ? {
-          width: Math.max(50, Math.min(10_000, Math.round(incoming.customSize.width))),
-          height: Math.max(50, Math.min(10_000, Math.round(incoming.customSize.height))),
-        }
-      : fallback.customSize;
-  return {
-    theme,
-    themeFamily,
-    inspector: Boolean(incoming.inspector),
-    culture: typeof incoming.culture === 'string' ? incoming.culture : fallback.culture,
-    device: typeof incoming.device === 'string' ? incoming.device : fallback.device,
-    customSize,
-  };
 }

@@ -10,11 +10,7 @@ const vscode = acquireVsCodeApi();
 const send = (message: StudioToHost) => vscode.postMessage(message);
 const root = document.getElementById('app')!;
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const LOGO_PATHS = [
-  'M12 2.5 20.5 7.25v9.5L12 21.5 3.5 16.75v-9.5z',
-  'M8.25 16.5 12 7.25l3.75 9.25',
-  'M9.6 13.25h4.8',
-];
+const LOGO_PATHS = ['M12 2.5 20.5 7.25v9.5L12 21.5 3.5 16.75v-9.5z', 'M8.25 16.5 12 7.25l3.75 9.25', 'M9.6 13.25h4.8'];
 
 function logo(): HTMLElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -116,7 +112,7 @@ window.addEventListener('message', (event: MessageEvent<HostToStudio>) => {
 // ---------------------------------------------------------------------------------------------
 // Helpers
 
-const cultureLabel = (culture: string) => (culture === '' ? state?.defaultCulture ?? 'default' : culture);
+const cultureLabel = (culture: string) => (culture === '' ? (state?.defaultCulture ?? 'default') : culture);
 
 function isMissing(row: StudioRow, culture: string): boolean {
   return !row.values[culture]?.trim();
@@ -157,14 +153,22 @@ function render(): void {
   root.append(renderHeader(), renderTabs());
   if (error) {
     root.append(
-      h('div', { class: 'banner error', role: 'alert' }, icon('error'), h('span', null, error), iconButton('close', 'Dismiss', () => {
-        error = undefined;
-        render();
-      })),
+      h(
+        'div',
+        { class: 'banner error', role: 'alert' },
+        icon('error'),
+        h('span', null, error),
+        iconButton('close', 'Dismiss', () => {
+          error = undefined;
+          render();
+        }),
+      ),
     );
   }
   if (busy) {
-    root.append(h('div', { class: 'banner info' }, h('span', { class: 'codicon codicon-loading codicon-modifier-spin' }), h('span', null, busy)));
+    root.append(
+      h('div', { class: 'banner info' }, h('span', { class: 'codicon codicon-loading codicon-modifier-spin' }), h('span', null, busy)),
+    );
   }
   const content = h('div', { class: 'content' });
   root.append(content);
@@ -200,7 +204,13 @@ function renderHeader(): HTMLElement {
     project
       ? h(
           'span',
-          { class: `badge format-${project.format}`, title: project.format === 'resx' ? '.resx + strongly typed class ({x:Static})' : 'ResourceDictionary ({DynamicResource}, runtime switching)' },
+          {
+            class: `badge format-${project.format}`,
+            title:
+              project.format === 'resx'
+                ? '.resx + strongly typed class ({x:Static})'
+                : 'ResourceDictionary ({DynamicResource}, runtime switching)',
+          },
           project.format === 'resx' ? 'RESX' : 'AXAML',
         )
       : null,
@@ -247,21 +257,59 @@ function renderSetup(): HTMLElement {
     h(
       'button',
       { class: 'option-card', onclick: () => send({ type: 'initialize', format }) },
-      h('div', { class: 'option-title' }, icon(format === 'resx' ? 'file-code' : 'symbol-color'), title, recommended ? h('span', { class: 'badge' }, 'default') : null),
-      h('ul', null, lines.map((line) => h('li', null, line))),
+      h(
+        'div',
+        { class: 'option-title' },
+        icon(format === 'resx' ? 'file-code' : 'symbol-color'),
+        title,
+        recommended ? h('span', { class: 'badge' }, 'default') : null,
+      ),
+      h(
+        'ul',
+        null,
+        lines.map((line) => h('li', null, line)),
+      ),
     );
   return h(
     'div',
     { class: 'setup' },
     h('h2', null, `Set up localization for ${project?.name ?? 'this project'}`),
-    h('p', { class: 'muted' }, 'Choose how translated strings are stored. You can also go straight to extracting strings: the resources are created on first use.'),
+    h(
+      'p',
+      { class: 'muted' },
+      'Choose how translated strings are stored. You can also go straight to extracting strings: the resources are created on first use.',
+    ),
     h(
       'div',
       { class: 'options' },
-      option('resx', '.resx resources', ['Strings.resx + Strings.bg-BG.resx…', 'Strongly typed Strings class (compile-time checked)', 'AXAML: {x:Static lang:Strings.Key}', 'Language chosen at startup'], state!.format === 'resx'),
-      option('axaml', 'AXAML dictionaries', ['Strings.axaml + Strings.bg-BG.axaml…', 'Localizer.SetLanguage("bg-BG") at runtime', 'AXAML: {DynamicResource Key}', 'Instant language switching'], state!.format === 'axaml'),
+      option(
+        'resx',
+        '.resx resources',
+        [
+          'Strings.resx + Strings.bg-BG.resx…',
+          'Strongly typed Strings class (compile-time checked)',
+          'AXAML: {x:Static lang:Strings.Key}',
+          'Language chosen at startup',
+        ],
+        state!.format === 'resx',
+      ),
+      option(
+        'axaml',
+        'AXAML dictionaries',
+        [
+          'Strings.axaml + Strings.bg-BG.axaml…',
+          'Localizer.SetLanguage("bg-BG") at runtime',
+          'AXAML: {DynamicResource Key}',
+          'Instant language switching',
+        ],
+        state!.format === 'axaml',
+      ),
     ),
-    h('div', { class: 'actions' }, button('Scan project for hard-coded strings', () => send({ type: 'scan' }), { icon: 'search' })),
+    h(
+      'div',
+      { class: 'actions' },
+      button('Scan project for hard-coded strings', () => send({ type: 'scan' }), { icon: 'search' }),
+    ),
   );
 }
 
@@ -316,14 +364,22 @@ function renderTranslations(): HTMLElement {
       'div',
       { class: 'chips' },
       chip('all', 'All', s.rows.length),
-      chip('missing', view.culture ? `Missing in ${cultureLabel(view.culture)}` : 'Missing', view.culture !== undefined ? missingCount(view.culture) : totalMissing),
+      chip(
+        'missing',
+        view.culture ? `Missing in ${cultureLabel(view.culture)}` : 'Missing',
+        view.culture !== undefined ? missingCount(view.culture) : totalMissing,
+      ),
       chip('unused', 'Unused', unused, 'Keys not referenced from any .axaml or .cs file'),
     ),
     h('span', { class: 'spacer' }),
-    button('Key', () => {
-      addingKey = true;
-      render();
-    }, { icon: 'add', title: 'Add a new key' }),
+    button(
+      'Key',
+      () => {
+        addingKey = true;
+        render();
+      },
+      { icon: 'add', title: 'Add a new key' },
+    ),
     button('Language', () => send({ type: 'addLanguage' }), { icon: 'globe', title: 'Add a language (creates the culture file)' }),
     iconButton('cloud-download', 'Import CSV', () => send({ type: 'importCsv' })),
     iconButton('cloud-upload', 'Export CSV', () => send({ type: 'exportCsv' })),
@@ -403,13 +459,22 @@ function renderGridOnly(): void {
         'div',
         { class: 'empty' },
         s.rows.length === 0
-          ? h('div', null, h('p', null, 'No strings yet.'), button('Scan project for hard-coded strings', () => send({ type: 'scan' }), { icon: 'search', primary: true }))
+          ? h(
+              'div',
+              null,
+              h('p', null, 'No strings yet.'),
+              button('Scan project for hard-coded strings', () => send({ type: 'scan' }), { icon: 'search', primary: true }),
+            )
           : h('p', null, 'No keys match the current filter.'),
       ),
     );
   }
   host.append(
-    h('div', { class: 'footer muted' }, `${rows.length} of ${s.rows.length} keys · ${s.cultures.length} language(s) · double-click a key to rename it`),
+    h(
+      'div',
+      { class: 'footer muted' },
+      `${rows.length} of ${s.rows.length} keys · ${s.cultures.length} language(s) · double-click a key to rename it`,
+    ),
   );
 }
 
@@ -489,7 +554,16 @@ function renderRow(s: StudioState, row: StudioRow): HTMLElement {
         ? h('span', { class: 'badge subtle', title: 'No references found in .axaml or .cs files' }, 'unused')
         : null
       : row.usages.slice(0, 3).map((usage) =>
-          h('a', { href: '#', class: 'usage', title: usage.uri, onclick: (e: Event) => (e.preventDefault(), send({ type: 'openLocation', uri: usage.uri, line: usage.line })) }, usage.label),
+          h(
+            'a',
+            {
+              href: '#',
+              class: 'usage',
+              title: usage.uri,
+              onclick: (e: Event) => (e.preventDefault(), send({ type: 'openLocation', uri: usage.uri, line: usage.line })),
+            },
+            usage.label,
+          ),
         ),
     row.usages.length > 3 ? h('span', { class: 'muted' }, ` +${row.usages.length - 3}`) : null,
   );
@@ -580,7 +654,10 @@ function filteredExtraction(): ExtractionRow[] {
   return extraction.filter(
     (item) =>
       view.confidence[item.confidence] &&
-      (!search || item.value.toLowerCase().includes(search) || item.file.toLowerCase().includes(search) || (choices.get(item.id)?.key ?? item.key).toLowerCase().includes(search)),
+      (!search ||
+        item.value.toLowerCase().includes(search) ||
+        item.file.toLowerCase().includes(search) ||
+        (choices.get(item.id)?.key ?? item.key).toLowerCase().includes(search)),
   );
 }
 
@@ -643,10 +720,14 @@ function renderExtraction(): HTMLElement {
     h('button', { class: 'link', onclick: () => setAll((item) => item.confidence !== 'low') }, 'recommended'),
     h('button', { class: 'link', onclick: () => setAll(() => true) }, 'all'),
     h('button', { class: 'link', onclick: () => setAll(() => false) }, 'none'),
-    button('Rescan', () => {
-      choices.clear();
-      send({ type: 'scan' });
-    }, { icon: 'refresh' }),
+    button(
+      'Rescan',
+      () => {
+        choices.clear();
+        send({ type: 'scan' });
+      },
+      { icon: 'refresh' },
+    ),
   );
 
   const footer = h(
@@ -660,14 +741,18 @@ function renderExtraction(): HTMLElement {
       target ? ` → ${target}` : '',
     ),
     h('span', { class: 'spacer' }),
-    button(`Extract ${selectedCount} string${selectedCount === 1 ? '' : 's'}`, () => {
-      const items = extraction
-        .filter((item) => item.supported && choices.get(item.id)?.selected)
-        .map((item) => ({ id: item.id, key: choices.get(item.id)!.key }));
-      if (items.length > 0) {
-        send({ type: 'applyExtraction', items });
-      }
-    }, { icon: 'arrow-right', primary: true, disabled: selectedCount === 0 || busy !== undefined }),
+    button(
+      `Extract ${selectedCount} string${selectedCount === 1 ? '' : 's'}`,
+      () => {
+        const items = extraction
+          .filter((item) => item.supported && choices.get(item.id)?.selected)
+          .map((item) => ({ id: item.id, key: choices.get(item.id)!.key }));
+        if (items.length > 0) {
+          send({ type: 'applyExtraction', items });
+        }
+      },
+      { icon: 'arrow-right', primary: true, disabled: selectedCount === 0 || busy !== undefined },
+    ),
   );
 
   const container = h('div', { class: 'extraction' }, toolbar, h('div', { id: 'extract-list' }), footer);
@@ -682,7 +767,13 @@ function renderExtractionList(): void {
   }
   clear(host);
   if (!extractionScanned) {
-    host.append(h('div', { class: 'empty' }, button('Scan project for hard-coded strings', () => send({ type: 'scan' }), { icon: 'search', primary: true })));
+    host.append(
+      h(
+        'div',
+        { class: 'empty' },
+        button('Scan project for hard-coded strings', () => send({ type: 'scan' }), { icon: 'search', primary: true }),
+      ),
+    );
     return;
   }
   if (extraction.length === 0) {
@@ -698,7 +789,11 @@ function renderExtractionList(): void {
   }
   const table = h('table', { class: 'grid extract' });
   table.append(
-    h('thead', null, h('tr', null, h('th', { class: 'check-col' }, ''), h('th', null, 'Text'), h('th', null, 'Resource key'), h('th', null, 'Context'))),
+    h(
+      'thead',
+      null,
+      h('tr', null, h('th', { class: 'check-col' }, ''), h('th', null, 'Text'), h('th', null, 'Resource key'), h('th', null, 'Context')),
+    ),
   );
   const body = h('tbody');
   for (const [file, rows] of byFile) {
@@ -721,7 +816,14 @@ function renderExtractionList(): void {
             },
           }),
         ),
-        h('td', { colspan: 3 }, icon(file.endsWith('.cs') ? 'file-code' : 'file'), ' ', h('span', { class: 'file-name' }, file), h('span', { class: 'muted' }, ` · ${rows.length}`)),
+        h(
+          'td',
+          { colspan: 3 },
+          icon(file.endsWith('.cs') ? 'file-code' : 'file'),
+          ' ',
+          h('span', { class: 'file-name' }, file),
+          h('span', { class: 'muted' }, ` · ${rows.length}`),
+        ),
       ),
     );
     for (const item of rows) {
@@ -744,7 +846,12 @@ function renderExtractionList(): void {
               },
             }),
           ),
-          h('td', { class: 'value' }, h('span', { class: 'text' }, item.value), item.note ? h('div', { class: 'note' }, icon(item.supported ? 'info' : 'warning'), ' ', item.note) : null),
+          h(
+            'td',
+            { class: 'value' },
+            h('span', { class: 'text' }, item.value),
+            item.note ? h('div', { class: 'note' }, icon(item.supported ? 'info' : 'warning'), ' ', item.note) : null,
+          ),
           h(
             'td',
             null,
@@ -764,7 +871,14 @@ function renderExtractionList(): void {
             { class: 'context' },
             h('span', { class: `badge conf-${item.confidence}` }, item.confidence),
             ' ',
-            h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), send({ type: 'openLocation', uri: item.uri, line: item.line - 1 })) }, `line ${item.line}`),
+            h(
+              'a',
+              {
+                href: '#',
+                onclick: (e: Event) => (e.preventDefault(), send({ type: 'openLocation', uri: item.uri, line: item.line - 1 })),
+              },
+              `line ${item.line}`,
+            ),
             h('span', { class: 'muted' }, ` · ${item.reason}`),
           ),
         ),

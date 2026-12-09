@@ -13,7 +13,12 @@ function escapeHtml(text: string): string {
  * HTML shell for a bundled webview app: strict CSP (nonce-only scripts), the VS Code codicon font,
  * a shared base stylesheet and the app's own stylesheet and script.
  */
-export function webviewHtml(webview: vscode.Webview, extensionUri: vscode.Uri, app: 'studio' | 'home' | 'preview' | 'settings', title: string): string {
+export function webviewHtml(
+  webview: vscode.Webview,
+  extensionUri: vscode.Uri,
+  app: 'studio' | 'home' | 'preview' | 'settings',
+  title: string,
+): string {
   const nonce = randomBytes(16).toString('base64');
   const asset = (...segments: string[]) => webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, ...segments)).toString();
   const csp = [

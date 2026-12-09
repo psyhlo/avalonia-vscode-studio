@@ -99,7 +99,9 @@ export function setDictionaryValue(text: string, key: string, value: string): st
   if (existing) {
     const indentation = /^[ \t]*/.exec(text.slice(existing.start))?.[0] ?? '';
     const lineBreak = /\r?\n$/.exec(text.slice(existing.start, existing.end))?.[0] ?? '';
-    return text.slice(0, existing.start) + indentation + stringElement(key, value, existing.elementName) + lineBreak + text.slice(existing.end);
+    return (
+      text.slice(0, existing.start) + indentation + stringElement(key, value, existing.elementName) + lineBreak + text.slice(existing.end)
+    );
   }
   if (doc.rootCloseOffset === undefined) {
     throw new Error('Invalid resource dictionary: missing closing root element.');

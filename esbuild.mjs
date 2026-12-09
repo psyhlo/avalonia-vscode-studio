@@ -49,36 +49,41 @@ const options = integration
       logLevel: 'warning',
     }
   : tests
-  ? {
-      entryPoints: findTests('test'),
-      outdir: 'out/test',
-      bundle: true,
-      platform: 'node',
-      format: 'cjs',
-      target: 'node20',
-      sourcemap: 'inline',
-      external: ['vscode'],
-      logLevel: 'warning',
-    }
-  : {
-      entryPoints: ['src/extension.ts'],
-      outfile: 'dist/extension.js',
-      bundle: true,
-      platform: 'node',
-      format: 'cjs',
-      target: 'node20',
-      minify: production,
-      sourcemap: !production,
-      sourcesContent: false,
-      external: ['vscode'],
-      logLevel: 'silent',
-      plugins: watch ? [problemMatcherPlugin] : [],
-    };
+    ? {
+        entryPoints: findTests('test'),
+        outdir: 'out/test',
+        bundle: true,
+        platform: 'node',
+        format: 'cjs',
+        target: 'node20',
+        sourcemap: 'inline',
+        external: ['vscode'],
+        logLevel: 'warning',
+      }
+    : {
+        entryPoints: ['src/extension.ts'],
+        outfile: 'dist/extension.js',
+        bundle: true,
+        platform: 'node',
+        format: 'cjs',
+        target: 'node20',
+        minify: production,
+        sourcemap: !production,
+        sourcesContent: false,
+        external: ['vscode'],
+        logLevel: 'silent',
+        plugins: watch ? [problemMatcherPlugin] : [],
+      };
 
 /** Webview apps run in the browser sandbox of the webview, not in Node. */
 /** @type {import('esbuild').BuildOptions} */
 const webviewOptions = {
-  entryPoints: { studio: 'src/webview/studio/main.ts', home: 'src/webview/home/main.ts', preview: 'src/webview/preview/main.ts', settings: 'src/webview/settings/main.ts' },
+  entryPoints: {
+    studio: 'src/webview/studio/main.ts',
+    home: 'src/webview/home/main.ts',
+    preview: 'src/webview/preview/main.ts',
+    settings: 'src/webview/settings/main.ts',
+  },
   outdir: 'dist/webview',
   bundle: true,
   platform: 'browser',

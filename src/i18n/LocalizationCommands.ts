@@ -13,7 +13,8 @@ import { TranslationStudioPanel } from './TranslationStudioPanel';
 import type { LocalizationFormat } from './types';
 
 /** Arguments the localization commands accept from the explorer, tree views, code actions and the Home view. */
-export type CommandArgument = vscode.Uri | { resourceUri?: vscode.Uri } | { project?: vscode.Uri; culture?: string; filter?: StudioFilter } | undefined;
+export type CommandArgument =
+  vscode.Uri | { resourceUri?: vscode.Uri } | { project?: vscode.Uri; culture?: string; filter?: StudioFilter } | undefined;
 
 function uriOf(arg: CommandArgument): vscode.Uri | undefined {
   if (arg instanceof vscode.Uri) {
@@ -109,7 +110,8 @@ export class LocalizationCommands {
       return;
     }
     const document = await vscode.workspace.openTextDocument(uri);
-    const offset = offsetArg ?? (editor && editor.document.uri.toString() === uri.toString() ? document.offsetAt(editor.selection.active) : 0);
+    const offset =
+      offsetArg ?? (editor && editor.document.uri.toString() === uri.toString() ? document.offsetAt(editor.selection.active) : 0);
 
     const project = await this.projects.findProjectForUri(uri);
     if (!project?.isAvalonia) {
@@ -184,7 +186,9 @@ export class LocalizationCommands {
 
   async configureTranslation(): Promise<void> {
     if (await this.translator.configure()) {
-      void vscode.window.showInformationMessage('Avalonia: auto-translate is configured. Use the ✨ button in a language column of the Translation Studio.');
+      void vscode.window.showInformationMessage(
+        'Avalonia: auto-translate is configured. Use the ✨ button in a language column of the Translation Studio.',
+      );
     }
   }
 

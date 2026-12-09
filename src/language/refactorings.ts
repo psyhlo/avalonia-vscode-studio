@@ -115,7 +115,11 @@ export interface ExtractUserControlResult {
  * Moves the selected elements into a new UserControl. The new file gets the source root's xmlns
  * declarations (so prefixes used by the fragment resolve) and its `x:DataType`.
  */
-export function extractToUserControl(text: string, selection: ElementSelection, options: ExtractUserControlOptions): ExtractUserControlResult {
+export function extractToUserControl(
+  text: string,
+  selection: ElementSelection,
+  options: ExtractUserControlOptions,
+): ExtractUserControlResult {
   const eol = eolOf(text);
   const unit = detectIndentUnit(text);
   const indent = lineIndent(text, selection.start);
@@ -161,7 +165,12 @@ export function extractToUserControl(text: string, selection: ElementSelection, 
     const parentIndex = selection.elements[0].parent;
     const parent = parentIndex >= 0 ? ranges[parentIndex]?.tag : undefined;
     const fromStack = parent?.name === 'StackPanel';
-    const kept = fromStack ? parent!.attributes.filter((a) => a.name === 'Orientation' || a.name === 'Spacing').map((a) => ` ${a.name}="${a.rawValue}"`).join('') : '';
+    const kept = fromStack
+      ? parent!.attributes
+          .filter((a) => a.name === 'Orientation' || a.name === 'Spacing')
+          .map((a) => ` ${a.name}="${a.rawValue}"`)
+          .join('')
+      : '';
     const panel = fromStack ? 'StackPanel' : 'Panel';
     content = `${unit}<${panel}${kept}>${eol}${reindent(fragment, indent, unit + unit, eol)}${eol}${unit}</${panel}>`;
   }

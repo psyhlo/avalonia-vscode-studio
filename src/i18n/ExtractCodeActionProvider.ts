@@ -10,7 +10,9 @@ export function candidateAt(document: vscode.TextDocument, offset: number): { st
   const text = document.getText();
   if (document.languageId === 'axaml' || document.uri.path.toLowerCase().endsWith('.axaml')) {
     const attributes = config.i18nLocalizableAttributes(document.uri);
-    return scanAxaml(text, attributes.length > 0 ? attributes : DEFAULT_LOCALIZABLE_ATTRIBUTES).find((c) => offset >= c.start && offset <= c.end);
+    return scanAxaml(text, attributes.length > 0 ? attributes : DEFAULT_LOCALIZABLE_ATTRIBUTES).find(
+      (c) => offset >= c.start && offset <= c.end,
+    );
   }
   if (document.languageId === 'csharp') {
     const ignored = config.i18nIgnoredInvocations(document.uri);

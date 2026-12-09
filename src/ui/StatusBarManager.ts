@@ -82,7 +82,9 @@ export class StatusBarManager implements vscode.Disposable {
     }
     if (cultures.size <= 1) {
       const add = 'Add Language';
-      if ((await vscode.window.showInformationMessage('No translations yet. Add a language in the Translation Studio first.', add)) === add) {
+      if (
+        (await vscode.window.showInformationMessage('No translations yet. Add a language in the Translation Studio first.', add)) === add
+      ) {
         await vscode.commands.executeCommand(Commands.i18nAddLanguage);
       }
       return;

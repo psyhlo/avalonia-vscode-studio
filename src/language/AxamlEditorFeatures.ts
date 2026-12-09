@@ -9,7 +9,15 @@ import { decodeXmlEntities, parseAxamlRoot } from '../xaml/xmlText';
 import { tokenizeXml, type XmlStartTag } from '../xaml/xmlTokenizer';
 import type { AxamlAnalyzer } from './AxamlAnalyzer';
 import { formatColor, isNamedColor, parseColor } from './colors';
-import { canWrapWith, elementsForRange, extractToUserControl, WRAP_CONTAINERS, wireViewModel, wrapWith, type ElementSelection } from './refactorings';
+import {
+  canWrapWith,
+  elementsForRange,
+  extractToUserControl,
+  WRAP_CONTAINERS,
+  wireViewModel,
+  wrapWith,
+  type ElementSelection,
+} from './refactorings';
 import { BRUSH_TYPES } from './schema';
 
 /** Color swatches and the color picker for AXAML. */
@@ -26,7 +34,12 @@ export class AxamlColorProvider implements vscode.DocumentColorProvider {
     const add = (start: number, end: number, value: string) => {
       const color = parseColor(value);
       if (color) {
-        result.push(new vscode.ColorInformation(new vscode.Range(document.positionAt(start), document.positionAt(end)), new vscode.Color(color.r / 255, color.g / 255, color.b / 255, color.a)));
+        result.push(
+          new vscode.ColorInformation(
+            new vscode.Range(document.positionAt(start), document.positionAt(end)),
+            new vscode.Color(color.r / 255, color.g / 255, color.b / 255, color.a),
+          ),
+        );
       }
     };
     for (let i = 0; i < tokens.length; i++) {
@@ -63,11 +76,14 @@ export class AxamlColorProvider implements vscode.DocumentColorProvider {
   private brushTypeOf(tag: XmlStartTag, attribute: string): string | undefined {
     const schema = this.analyzer.schema;
     const owner = attribute.includes('.') ? '' : tag.name.replace(/^\w+:/, '');
-    const property = attribute === 'Value' && tag.name === 'Setter' ? tag.attributes.find((a) => a.name === 'Property')?.rawValue : attribute;
+    const property =
+      attribute === 'Value' && tag.name === 'Setter' ? tag.attributes.find((a) => a.name === 'Property')?.rawValue : attribute;
     if (!property) {
       return undefined;
     }
-    const attr = property.includes('.') ? schema.attribute('', property) : schema.attributes(owner === 'Setter' ? 'Control' : owner).get(property);
+    const attr = property.includes('.')
+      ? schema.attribute('', property)
+      : schema.attributes(owner === 'Setter' ? 'Control' : owner).get(property);
     // Setters: assume a brush/color when the property name says so (target type is not tracked here).
     if (!attr && tag.name === 'Setter') {
       return /(Brush|Background|Foreground|Fill|Stroke|Color)$/.test(property) ? 'IBrush' : undefined;
@@ -75,7 +91,10 @@ export class AxamlColorProvider implements vscode.DocumentColorProvider {
     return attr && BRUSH_TYPES.has(attr.type.replace(/\?$/, '')) ? attr.type : undefined;
   }
 
-  provideColorPresentations(color: vscode.Color, context: { document: vscode.TextDocument; range: vscode.Range }): vscode.ColorPresentation[] {
+  provideColorPresentations(
+    color: vscode.Color,
+    context: { document: vscode.TextDocument; range: vscode.Range },
+  ): vscode.ColorPresentation[] {
     const original = context.document.getText(context.range);
     const rgba = { r: color.red * 255, g: color.green * 255, b: color.blue * 255, a: color.alpha };
     const presentations = [formatColor(rgba, isNamedColor(original))];
@@ -122,8 +141,14 @@ export class LocalizationInlayHints implements vscode.InlayHintsProvider, vscode
     const localizer = escapeRegExp(set.target.localizerClass);
     const patterns =
       document.languageId === 'csharp'
-        ? [new RegExp(`\\b${cls}\\.([\\p{L}\\p{N}_]+)\\b(?!\\s*\\()`, 'gu'), new RegExp(`\\b${localizer}\\.Get\\(\\s*"([\\p{L}\\p{N}_]+)"\\s*\\)`, 'gu')]
-        : [new RegExp(`\\{x:Static\\s+\\w+:${cls}\\.([\\p{L}\\p{N}_]+)\\s*\\}`, 'gu'), /\{(?:DynamicResource|StaticResource)\s+([\p{L}\p{N}_.]+)\s*\}/gu];
+        ? [
+            new RegExp(`\\b${cls}\\.([\\p{L}\\p{N}_]+)\\b(?!\\s*\\()`, 'gu'),
+            new RegExp(`\\b${localizer}\\.Get\\(\\s*"([\\p{L}\\p{N}_]+)"\\s*\\)`, 'gu'),
+          ]
+        : [
+            new RegExp(`\\{x:Static\\s+\\w+:${cls}\\.([\\p{L}\\p{N}_]+)\\s*\\}`, 'gu'),
+            /\{(?:DynamicResource|StaticResource)\s+([\p{L}\p{N}_.]+)\s*\}/gu,
+          ];
     const hints: vscode.InlayHint[] = [];
     for (const pattern of patterns) {
       for (const match of text.matchAll(pattern)) {
@@ -133,7 +158,11 @@ export class LocalizationInlayHints implements vscode.InlayHintsProvider, vscode
         }
         const shown = value.replace(/\s+/g, ' ');
         const label = ` "${shown.length > 40 ? `${shown.slice(0, 40)}…` : shown}"`;
-        const hint = new vscode.InlayHint(document.positionAt(start + match.index! + match[0].length), label, vscode.InlayHintKind.Parameter);
+        const hint = new vscode.InlayHint(
+          document.positionAt(start + match.index! + match[0].length),
+          label,
+          vscode.InlayHintKind.Parameter,
+        );
         hint.paddingLeft = true;
         const missing = table.cultures.filter((c) => c !== '' && !table.entries.get(match[1])?.values.get(c)?.trim());
         hint.tooltip = new vscode.MarkdownString(
@@ -205,7 +234,11 @@ export class AxamlRefactoringCommands {
     private readonly items: ItemGenerator,
   ) {}
 
-  private async target(uri?: vscode.Uri, start?: number, end?: number): Promise<{ document: vscode.TextDocument; selection?: ElementSelection } | undefined> {
+  private async target(
+    uri?: vscode.Uri,
+    start?: number,
+    end?: number,
+  ): Promise<{ document: vscode.TextDocument; selection?: ElementSelection } | undefined> {
     const editor = vscode.window.activeTextEditor;
     const document = uri ? await vscode.workspace.openTextDocument(uri) : editor?.document;
     if (!document) {
@@ -227,7 +260,11 @@ export class AxamlRefactoringCommands {
       WRAP_CONTAINERS.find((c) => c.name === containerName) ??
       (
         await vscode.window.showQuickPick(
-          WRAP_CONTAINERS.filter((c) => canWrapWith(selection, c)).map((c) => ({ label: c.name, description: c.description, container: c })),
+          WRAP_CONTAINERS.filter((c) => canWrapWith(selection, c)).map((c) => ({
+            label: c.name,
+            description: c.description,
+            container: c,
+          })),
           { title: 'Wrap with container' },
         )
       )?.container;
@@ -236,7 +273,11 @@ export class AxamlRefactoringCommands {
     }
     const edit = wrapWith(target.document.getText(), selection, container);
     const workspaceEdit = new vscode.WorkspaceEdit();
-    workspaceEdit.replace(target.document.uri, new vscode.Range(target.document.positionAt(edit.start), target.document.positionAt(edit.end)), edit.newText);
+    workspaceEdit.replace(
+      target.document.uri,
+      new vscode.Range(target.document.positionAt(edit.start), target.document.positionAt(edit.end)),
+      edit.newText,
+    );
     await vscode.workspace.applyEdit(workspaceEdit);
   }
 
@@ -272,8 +313,14 @@ export class AxamlRefactoringCommands {
       return;
     }
     // The new control lives next to the view, in the view's namespace.
-    const controlNamespace = info.root?.xClass?.includes('.') ? info.root.xClass.slice(0, info.root.xClass.lastIndexOf('.')) : info.project.rootNamespace;
-    const result = extractToUserControl(document.getText(), selection, { className: trimmedName, namespace: controlNamespace, prefix: 'local' });
+    const controlNamespace = info.root?.xClass?.includes('.')
+      ? info.root.xClass.slice(0, info.root.xClass.lastIndexOf('.'))
+      : info.project.rootNamespace;
+    const result = extractToUserControl(document.getText(), selection, {
+      className: trimmedName,
+      namespace: controlNamespace,
+      prefix: 'local',
+    });
     const created = await this.items.writeUserControl(info.project, folder, trimmedName, controlNamespace, result.controlXaml);
     const applied = await replaceDocument(document, result.sourceText);
     if (applied) {
@@ -306,9 +353,11 @@ export class AxamlRefactoringCommands {
     }
     // The ViewModel file is written to disk; save the view too so a build sees both.
     await document.save();
-    void vscode.window.showInformationMessage(
-      `${vm.created ? 'Created' : 'Using existing'} ${path.posix.basename(vm.uri.path)} and bound ${viewName} to it.`,
-      'Open ViewModel',
-    ).then((choice) => choice && vscode.window.showTextDocument(vm.uri));
+    void vscode.window
+      .showInformationMessage(
+        `${vm.created ? 'Created' : 'Using existing'} ${path.posix.basename(vm.uri.path)} and bound ${viewName} to it.`,
+        'Open ViewModel',
+      )
+      .then((choice) => choice && vscode.window.showTextDocument(vm.uri));
   }
 }

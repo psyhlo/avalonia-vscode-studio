@@ -34,7 +34,8 @@ export async function configureFileNesting(context: vscode.ExtensionContext, log
   const enabledInspect = explorer.inspect<boolean>('fileNesting.enabled');
 
   const missing = missingPatterns(explorer.get<Record<string, string>>('fileNesting.patterns'));
-  const explicitlyDisabled = enabledInspect?.globalValue === false || enabledInspect?.workspaceValue === false || enabledInspect?.workspaceFolderValue === false;
+  const explicitlyDisabled =
+    enabledInspect?.globalValue === false || enabledInspect?.workspaceValue === false || enabledInspect?.workspaceFolderValue === false;
   const enabled = explorer.get<boolean>('fileNesting.enabled', false);
 
   const changes: string[] = [];
@@ -68,7 +69,11 @@ export async function configureFileNesting(context: vscode.ExtensionContext, log
         undo,
       );
       if (choice === undo) {
-        await explorer.update('fileNesting.patterns', patternsInspect?.[target === vscode.ConfigurationTarget.Global ? 'globalValue' : 'workspaceValue'], target);
+        await explorer.update(
+          'fileNesting.patterns',
+          patternsInspect?.[target === vscode.ConfigurationTarget.Global ? 'globalValue' : 'workspaceValue'],
+          target,
+        );
         const previousEnabled = target === vscode.ConfigurationTarget.Global ? enabledInspect?.globalValue : enabledInspect?.workspaceValue;
         await explorer.update('fileNesting.enabled', previousEnabled, target);
         logger.info('File nesting changes reverted.');

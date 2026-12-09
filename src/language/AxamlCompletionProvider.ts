@@ -1,5 +1,12 @@
 import * as vscode from 'vscode';
-import { axamlContextAt, selectorContext, selectorTargetType, type AxamlContext, type ElementInfo, type MarkupContext } from './axamlContext';
+import {
+  axamlContextAt,
+  selectorContext,
+  selectorTargetType,
+  type AxamlContext,
+  type ElementInfo,
+  type MarkupContext,
+} from './axamlContext';
 import type { AxamlAnalyzer, DocumentInfo } from './AxamlAnalyzer';
 import type { AttributeInfo } from './schema';
 
@@ -8,8 +15,16 @@ const MARKUP_EXTENSIONS: readonly { name: string; snippet: string; doc: string }
   { name: 'CompiledBinding', snippet: 'CompiledBinding ${1}', doc: 'Compile-time checked binding (requires x:DataType).' },
   { name: 'ReflectionBinding', snippet: 'ReflectionBinding ${1}', doc: 'Reflection-based binding (opt out of compiled bindings).' },
   { name: 'StaticResource', snippet: 'StaticResource ${1}', doc: 'Looks up a resource once.' },
-  { name: 'DynamicResource', snippet: 'DynamicResource ${1}', doc: 'Looks up a resource and follows changes (themes, language switching).' },
-  { name: 'TemplateBinding', snippet: 'TemplateBinding ${1}', doc: 'Binds to a property of the templated parent (inside ControlTemplate).' },
+  {
+    name: 'DynamicResource',
+    snippet: 'DynamicResource ${1}',
+    doc: 'Looks up a resource and follows changes (themes, language switching).',
+  },
+  {
+    name: 'TemplateBinding',
+    snippet: 'TemplateBinding ${1}',
+    doc: 'Binds to a property of the templated parent (inside ControlTemplate).',
+  },
   { name: 'x:Static', snippet: 'x:Static ${1}', doc: 'References a static member, e.g. {x:Static lang:Strings.Title}.' },
   { name: 'x:Type', snippet: 'x:Type ${1}', doc: 'References a type.' },
   { name: 'x:Null', snippet: 'x:Null', doc: 'The null value.' },
@@ -18,7 +33,21 @@ const MARKUP_EXTENSIONS: readonly { name: string; snippet: string; doc: string }
   { name: 'RelativeSource', snippet: 'RelativeSource ${1|Self,TemplatedParent,FindAncestor|}', doc: 'Relative binding source.' },
 ];
 
-const BINDING_ARGUMENTS = ['Path', 'Mode', 'Converter', 'ConverterParameter', 'StringFormat', 'ElementName', 'RelativeSource', 'Source', 'FallbackValue', 'TargetNullValue', 'Priority', 'UpdateSourceTrigger', 'Delay'];
+const BINDING_ARGUMENTS = [
+  'Path',
+  'Mode',
+  'Converter',
+  'ConverterParameter',
+  'StringFormat',
+  'ElementName',
+  'RelativeSource',
+  'Source',
+  'FallbackValue',
+  'TargetNullValue',
+  'Priority',
+  'UpdateSourceTrigger',
+  'Delay',
+];
 const BINDING_MODES = ['Default', 'OneWay', 'TwoWay', 'OneTime', 'OneWayToSource'];
 const X_DIRECTIVES = ['Name', 'Key', 'DataType', 'CompileBindings', 'Shared'];
 const TYPE_ATTRIBUTES = new Set(['x:DataType', 'DataType', 'TargetType']);
@@ -44,7 +73,10 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
 
   constructor(private readonly analyzer: AxamlAnalyzer) {}
 
-  async provideCompletionItems(document: vscode.TextDocument, position: vscode.Position): Promise<vscode.CompletionItem[] | vscode.CompletionList> {
+  async provideCompletionItems(
+    document: vscode.TextDocument,
+    position: vscode.Position,
+  ): Promise<vscode.CompletionItem[] | vscode.CompletionList> {
     const text = document.getText();
     const offset = document.offsetAt(position);
     const context = axamlContextAt(text, offset);
@@ -56,7 +88,12 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
         return this.elementNames(context, info, range(context.replaceStart));
       case 'closingTag':
         return context.expected
-          ? [Object.assign(new vscode.CompletionItem(`/${context.expected}>`, vscode.CompletionItemKind.Snippet), { insertText: `${context.expected}>`, range: range(context.replaceStart) })]
+          ? [
+              Object.assign(new vscode.CompletionItem(`/${context.expected}>`, vscode.CompletionItemKind.Snippet), {
+                insertText: `${context.expected}>`,
+                range: range(context.replaceStart),
+              }),
+            ]
           : [];
       case 'attributeName':
         return this.attributeNames(context, info, document, range(context.replaceStart, context.replaceEnd));
@@ -69,7 +106,11 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
 
   // ----- Elements ----------------------------------------------------------------------------------
 
-  private async elementNames(context: Extract<AxamlContext, { kind: 'elementName' }>, info: DocumentInfo, range: vscode.Range): Promise<vscode.CompletionItem[]> {
+  private async elementNames(
+    context: Extract<AxamlContext, { kind: 'elementName' }>,
+    info: DocumentInfo,
+    range: vscode.Range,
+  ): Promise<vscode.CompletionItem[]> {
     const items: vscode.CompletionItem[] = [];
     const ns = this.analyzer.namespaceOf(info.root, context.prefix);
 
@@ -147,7 +188,10 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
       if (attribute) {
         item.detail = `${attribute.type}${attribute.declaringType ? ` — ${attribute.declaringType}` : ''}`;
         const values = this.analyzer.schema.valuesFor(attribute.type);
-        item.documentation = documentation(attribute.doc, values.length > 0 && values.length <= 12 ? `Values: ${values.join(', ')}` : undefined);
+        item.documentation = documentation(
+          attribute.doc,
+          values.length > 0 && values.length <= 12 ? `Values: ${values.join(', ')}` : undefined,
+        );
       }
       if (!followedByEquals) {
         item.insertText = new vscode.SnippetString(`${label}="$1"`);
@@ -162,7 +206,12 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
     if (ownerPrefix) {
       const owner = owners.find((o) => o.name === (ownerPrefix[1] ?? ownerPrefix[2]));
       for (const [name, prop] of owner?.properties ?? []) {
-        add(`${owner!.name}.${name}`, { name, type: prop.type, kind: 'attached', doc: prop.doc, declaringType: owner!.name }, vscode.CompletionItemKind.Field, '0');
+        add(
+          `${owner!.name}.${name}`,
+          { name, type: prop.type, kind: 'attached', doc: prop.doc, declaringType: owner!.name },
+          vscode.CompletionItemKind.Field,
+          '0',
+        );
       }
       return items;
     }
@@ -175,10 +224,16 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
     }
     for (const owner of owners) {
       for (const [name, prop] of owner.properties) {
-        add(`${owner.name}.${name}`, { name, type: prop.type, kind: 'attached', doc: prop.doc, declaringType: owner.name }, vscode.CompletionItemKind.Field, '3');
+        add(
+          `${owner.name}.${name}`,
+          { name, type: prop.type, kind: 'attached', doc: prop.doc, declaringType: owner.name },
+          vscode.CompletionItemKind.Field,
+          '3',
+        );
       }
     }
-    const xPrefix = [...(info.root?.namespaces ?? [])].find(([, uri]) => uri === 'http://schemas.microsoft.com/winfx/2006/xaml')?.[0] ?? 'x';
+    const xPrefix =
+      [...(info.root?.namespaces ?? [])].find(([, uri]) => uri === 'http://schemas.microsoft.com/winfx/2006/xaml')?.[0] ?? 'x';
     for (const directive of X_DIRECTIVES) {
       add(`${xPrefix}:${directive}`, undefined, vscode.CompletionItemKind.Keyword, '1');
     }
@@ -238,7 +293,10 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
       }
       if (attribute === 'Value') {
         const property = element.tag.attributes.find((a) => a.name === 'Property')?.rawValue;
-        const attr = property && targetType ? await this.analyzer.attributeInfo({ ...element, name: targetType, local: targetType }, property, info) : undefined;
+        const attr =
+          property && targetType
+            ? await this.analyzer.attributeInfo({ ...element, name: targetType, local: targetType }, property, info)
+            : undefined;
         for (const v of attr ? this.analyzer.schema.valuesFor(attr.type) : []) {
           value(v, vscode.CompletionItemKind.EnumMember, attr?.type);
         }
@@ -292,7 +350,11 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
   private async typeValues(info: DocumentInfo, range: vscode.Range, includeFramework: boolean): Promise<vscode.CompletionItem[]> {
     const items: vscode.CompletionItem[] = [];
     if (info.project) {
-      const prefixes = [...(info.root?.namespaces ?? [])].map(([prefix, uri]) => ({ prefix, ns: this.analyzer.namespaceOf(info.root, prefix), uri }));
+      const prefixes = [...(info.root?.namespaces ?? [])].map(([prefix, uri]) => ({
+        prefix,
+        ns: this.analyzer.namespaceOf(info.root, prefix),
+        uri,
+      }));
       for (const cls of await this.analyzer.index.classes(info.project)) {
         const prefix = prefixes.find((p) => p.ns === cls.namespace && p.prefix);
         if (prefix) {
@@ -317,7 +379,12 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
     return items;
   }
 
-  private async selectorValues(valueBefore: string, info: DocumentInfo, text: string, range: vscode.Range): Promise<vscode.CompletionItem[]> {
+  private async selectorValues(
+    valueBefore: string,
+    info: DocumentInfo,
+    text: string,
+    range: vscode.Range,
+  ): Promise<vscode.CompletionItem[]> {
     const context = selectorContext(valueBefore);
     const items: vscode.CompletionItem[] = [];
     const add = (label: string, kind: vscode.CompletionItemKind, detail?: string, insert = label) => {
@@ -336,7 +403,10 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
       case 'class': {
         const classes = new Set<string>();
         for (const match of text.matchAll(/\bClasses\s*=\s*"([^"]*)"/g)) {
-          match[1].split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+          match[1]
+            .split(/\s+/)
+            .filter(Boolean)
+            .forEach((c) => classes.add(c));
         }
         classes.forEach((c) => add(c, vscode.CompletionItemKind.Value, 'style class'));
         break;
@@ -357,7 +427,9 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
         }
         if (info.project) {
           for (const cls of await this.analyzer.index.classes(info.project)) {
-            const prefix = [...(info.root?.namespaces ?? [])].find(([p]) => p && this.analyzer.namespaceOf(info.root, p) === cls.namespace)?.[0];
+            const prefix = [...(info.root?.namespaces ?? [])].find(
+              ([p]) => p && this.analyzer.namespaceOf(info.root, p) === cls.namespace,
+            )?.[0];
             if (prefix) {
               add(`${prefix}|${cls.name}`, vscode.CompletionItemKind.Class, cls.namespace);
             }
@@ -445,11 +517,20 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
         const parent = segments.length > 1 ? await this.analyzer.resolvePath(start, segments.slice(0, -1), info.project) : { owner: start };
         const ownerClass =
           segments.length > 1
-            ? await this.analyzer.index.findClass(info.project, undefined, parent?.member?.type?.replace(/\?$/, '').replace(/<.*$/, '') ?? '')
+            ? await this.analyzer.index.findClass(
+                info.project,
+                undefined,
+                parent?.member?.type?.replace(/\?$/, '').replace(/<.*$/, '') ?? '',
+              )
             : start;
         for (const member of ownerClass ? await this.analyzer.index.membersWithBases(info.project, ownerClass) : []) {
           if ((member.kind === 'property' || member.kind === 'command') && member.isPublic) {
-            add(member.name, member.kind === 'command' ? vscode.CompletionItemKind.Function : vscode.CompletionItemKind.Property, member.type, `Member of \`${ownerClass!.name}\``);
+            add(
+              member.name,
+              member.kind === 'command' ? vscode.CompletionItemKind.Function : vscode.CompletionItemKind.Property,
+              member.type,
+              `Member of \`${ownerClass!.name}\``,
+            );
           }
         }
         break;
@@ -459,7 +540,11 @@ export class AxamlCompletionProvider implements vscode.CompletionItemProvider {
         if (markup.argument === 'Mode') {
           BINDING_MODES.forEach((mode) => add(mode, vscode.CompletionItemKind.EnumMember, 'BindingMode'));
         } else if (markup.argument === 'RelativeSource') {
-          for (const source of ['{RelativeSource Self}', '{RelativeSource TemplatedParent}', '{RelativeSource FindAncestor, AncestorType={x:Type Window}}']) {
+          for (const source of [
+            '{RelativeSource Self}',
+            '{RelativeSource TemplatedParent}',
+            '{RelativeSource FindAncestor, AncestorType={x:Type Window}}',
+          ]) {
             add(source, vscode.CompletionItemKind.Value);
           }
         } else if (markup.argument === 'ElementName') {

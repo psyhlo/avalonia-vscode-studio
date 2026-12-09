@@ -11,7 +11,15 @@
 
 import { clrNamespaceOf, decodeXmlEntities, parseAxamlRoot } from '../xaml/xmlText';
 import { elementRanges, isPropertyElement, type ElementRange } from '../xaml/xmlElements';
-import { applyEdits, escapeXmlAttribute, localName, tokenizeXml, type TextEdit, type XmlAttribute, type XmlStartTag } from '../xaml/xmlTokenizer';
+import {
+  applyEdits,
+  escapeXmlAttribute,
+  localName,
+  tokenizeXml,
+  type TextEdit,
+  type XmlAttribute,
+  type XmlStartTag,
+} from '../xaml/xmlTokenizer';
 
 export interface ResourceIncludeRef {
   /** `avares://Assembly/Path/File.axaml` */
@@ -32,7 +40,8 @@ export interface SandboxOptions {
   readonly inspect?: ReadonlySet<string>;
 }
 
-const LAYOUT_ATTRIBUTE = /^(Width|Height|MinWidth|MinHeight|MaxWidth|MaxHeight|Margin|HorizontalAlignment|VerticalAlignment|IsVisible|ZIndex)$|^(Grid|DockPanel|Canvas|RelativePanel|SplitView|Panel)\./;
+const LAYOUT_ATTRIBUTE =
+  /^(Width|Height|MinWidth|MinHeight|MaxWidth|MaxHeight|Margin|HorizontalAlignment|VerticalAlignment|IsVisible|ZIndex)$|^(Grid|DockPanel|Canvas|RelativePanel|SplitView|Panel)\./;
 const WIREFRAME_COLOR = '#E8A33D';
 const INSPECT_COLOR = '#3D8BFD';
 const XAML_NAMESPACE = 'http://schemas.microsoft.com/winfx/2006/xaml';
@@ -88,7 +97,9 @@ export function wireframeXaml(tag: XmlStartTag, reason: string): string {
     .join(' · ');
   // Other properties (bindings first): what the control would have shown.
   const properties = tag.attributes
-    .filter((a) => !LAYOUT_ATTRIBUTE.test(a.name) && a.name !== 'Padding' && !a.name.startsWith('xmlns') && !/^(x:Name|Name|x:Key)$/.test(a.name))
+    .filter(
+      (a) => !LAYOUT_ATTRIBUTE.test(a.name) && a.name !== 'Padding' && !a.name.startsWith('xmlns') && !/^(x:Name|Name|x:Key)$/.test(a.name),
+    )
     .sort((a, b) => Number(/^\{/.test(b.rawValue)) - Number(/^\{/.test(a.rawValue)))
     .map((a) => `${a.name}=${decodeXmlEntities(a.rawValue)}`);
   const lines = [`<${tag.name} />`, ...(bounds ? [bounds] : []), ...properties.slice(0, 2), `⚠ ${reason}`];
@@ -103,7 +114,10 @@ export function wireframeXaml(tag: XmlStartTag, reason: string): string {
     `<Rectangle Fill="#14E8A33D" Stroke="${WIREFRAME_COLOR}" StrokeThickness="1" StrokeDashArray="4,2" />` +
     `<StackPanel Margin="6,4" Spacing="1">` +
     lines
-      .map((line, i) => `<TextBlock Text="${escapeXmlAttribute(line)}" FontSize="${i === 0 ? 12 : 10}" Foreground="${WIREFRAME_COLOR}" TextTrimming="CharacterEllipsis" FontWeight="${i === lines.length - 1 ? 'SemiBold' : 'Normal'}" />`)
+      .map(
+        (line, i) =>
+          `<TextBlock Text="${escapeXmlAttribute(line)}" FontSize="${i === 0 ? 12 : 10}" Foreground="${WIREFRAME_COLOR}" TextTrimming="CharacterEllipsis" FontWeight="${i === lines.length - 1 ? 'SemiBold' : 'Normal'}" />`,
+      )
       .join('') +
     `</StackPanel></Panel>`
   );
@@ -112,7 +126,9 @@ export function wireframeXaml(tag: XmlStartTag, reason: string): string {
 /** Wraps an element with a dashed outline, a name label and a tooltip of its properties. */
 function inspectorEdits(text: string, element: ElementRange): TextEdit[] {
   const tag = element.tag;
-  const moved = tag.attributes.filter((a) => /^(Margin|HorizontalAlignment|VerticalAlignment)$|^(Grid|DockPanel|Canvas|RelativePanel)\./.test(a.name));
+  const moved = tag.attributes.filter((a) =>
+    /^(Margin|HorizontalAlignment|VerticalAlignment)$|^(Grid|DockPanel|Canvas|RelativePanel)\./.test(a.name),
+  );
   const tip = escapeXmlAttribute([`<${tag.name}>`, ...describeAttributes(tag, 10)].join('\n')).replace(/\n/g, '&#10;');
   const edits: TextEdit[] = moved.map((attr) => {
     let start = attr.nameStart;
@@ -139,7 +155,10 @@ function contentSpan(text: string, element: ElementRange, ranges: readonly Eleme
   if (content.length === 0) {
     const inner = text.slice(element.contentStart, element.contentEnd);
     return inner.trim() && children.length === 0
-      ? { start: element.contentStart + (inner.length - inner.trimStart().length), end: element.contentEnd - (inner.length - inner.trimEnd().length) }
+      ? {
+          start: element.contentStart + (inner.length - inner.trimStart().length),
+          end: element.contentEnd - (inner.length - inner.trimEnd().length),
+        }
       : undefined;
   }
   const start = content[0].tag.start;
@@ -158,7 +177,11 @@ function scopeOpen(options: SandboxOptions, xPrefix = 'x'): string {
       '</ResourceDictionary.MergedDictionaries></ResourceDictionary></ThemeVariantScope.Resources>';
   }
   if (styles.length > 0 || options.simpleTheme || options.highContrast) {
-    xaml += '<ThemeVariantScope.Styles>' + themeElements(options, xPrefix) + styles.map((s) => `<StyleInclude Source="${escapeXmlAttribute(s.source)}" />`).join('') + '</ThemeVariantScope.Styles>';
+    xaml +=
+      '<ThemeVariantScope.Styles>' +
+      themeElements(options, xPrefix) +
+      styles.map((s) => `<StyleInclude Source="${escapeXmlAttribute(s.source)}" />`).join('') +
+      '</ThemeVariantScope.Styles>';
   }
   return xaml;
 }
@@ -220,7 +243,12 @@ export function applySandbox(xaml: string, options: SandboxOptions): string {
   if (options.inspect && options.inspect.size > 0) {
     for (const range of ranges) {
       const fullName = elementFullName(range.tag.name, root.namespaces);
-      if (fullName && options.inspect.has(fullName) && range.depth > 0 && !replaced.some((r) => r.tag.start <= range.tag.start && range.end <= r.end)) {
+      if (
+        fullName &&
+        options.inspect.has(fullName) &&
+        range.depth > 0 &&
+        !replaced.some((r) => r.tag.start <= range.tag.start && range.end <= r.end)
+      ) {
         edits.push(...inspectorEdits(xaml, range));
       }
     }
@@ -254,9 +282,17 @@ export function applySandbox(xaml: string, options: SandboxOptions): string {
       const property = `${rootRange.tag.name}.Styles`;
       const existing = ranges.find((r) => r.parent === 0 && r.tag.name === property);
       if (!existing) {
-        edits.push({ start: rootRange.tag.end, end: rootRange.tag.end, newText: `<${property}>${injectedStyles(options, xPrefix)}</${property}>` });
+        edits.push({
+          start: rootRange.tag.end,
+          end: rootRange.tag.end,
+          newText: `<${property}>${injectedStyles(options, xPrefix)}</${property}>`,
+        });
       } else if (existing.tag.selfClosing) {
-        edits.push({ start: existing.tag.start, end: existing.tag.end, newText: `<${property}>${injectedStyles(options, xPrefix)}</${property}>` });
+        edits.push({
+          start: existing.tag.start,
+          end: existing.tag.end,
+          newText: `<${property}>${injectedStyles(options, xPrefix)}</${property}>`,
+        });
       } else {
         edits.push({ start: existing.tag.end, end: existing.tag.end, newText: injectedStyles(options, xPrefix) });
       }

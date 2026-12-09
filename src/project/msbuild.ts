@@ -301,8 +301,7 @@ export function evaluateProject(projectName: string, project: MsBuildDocument, i
       const key = ref.name.toLowerCase();
       const existing = packages.get(key);
       if (ref.isUpdate && existing) {
-        const version =
-          ref.version === undefined ? existing.version : expandProperties(ref.version, lookup).trim() || existing.version;
+        const version = ref.version === undefined ? existing.version : expandProperties(ref.version, lookup).trim() || existing.version;
         packages.set(key, {
           name: existing.name,
           version,

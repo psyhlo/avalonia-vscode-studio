@@ -58,9 +58,10 @@ export function ensureXmlns(text: string, preferredPrefix: string, namespace: st
   const lineStart = text.lastIndexOf('\n', anchor.nameStart - 1) + 1;
   const beforeAnchor = text.slice(lineStart, anchor.nameStart);
   const eol = /\r?\n/.exec(text)?.[0] ?? '\n';
-  const newText = /^\s*$/.test(beforeAnchor) || beforeAnchor.trimStart().startsWith('<')
-    ? `${eol}${' '.repeat(alignmentColumn(text, anchor.nameStart))}${declaration}`
-    : ` ${declaration}`;
+  const newText =
+    /^\s*$/.test(beforeAnchor) || beforeAnchor.trimStart().startsWith('<')
+      ? `${eol}${' '.repeat(alignmentColumn(text, anchor.nameStart))}${declaration}`
+      : ` ${declaration}`;
   return { prefix, edit: { start: anchorEnd, end: anchorEnd, newText } };
 }
 

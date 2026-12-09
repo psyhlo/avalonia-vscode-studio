@@ -5,6 +5,7 @@ import { supportsFileScopedNamespaces } from '../project/msbuild';
 import type { AvaloniaProject, ProjectService } from '../project/ProjectService';
 import { addResourceInclude } from '../scaffolding/appRegistration';
 import { withEol } from '../scaffolding/templates';
+import { KeyedAsyncMutex } from '../util/asyncMutex';
 import { config } from '../util/config';
 import type { Logger } from '../util/logger';
 import { combineNamespace } from '../util/naming';
@@ -75,7 +76,7 @@ export interface ResourceChange {
 export class LocalizationService implements vscode.Disposable {
   private readonly changeEmitter = new vscode.EventEmitter<vscode.Uri>();
   private readonly disposables: vscode.Disposable[] = [this.changeEmitter];
-  private readonly writeLocks = new Map<string, Promise<void>>();
+  private readonly writeLocks = new KeyedAsyncMutex();
   private debounce: NodeJS.Timeout | undefined;
   private revisionCounter = 0;
 
@@ -156,7 +157,12 @@ export class LocalizationService implements vscode.Disposable {
     return { ...set, files, initialized: true, target: await this.targetFor(project, format, dirUri, baseName) };
   }
 
-  private async plannedSet(project: AvaloniaProject, format: LocalizationFormat, dirUri: vscode.Uri, baseName: string): Promise<LocalizationSet> {
+  private async plannedSet(
+    project: AvaloniaProject,
+    format: LocalizationFormat,
+    dirUri: vscode.Uri,
+    baseName: string,
+  ): Promise<LocalizationSet> {
     return {
       project,
       format,
@@ -169,7 +175,12 @@ export class LocalizationService implements vscode.Disposable {
     };
   }
 
-  private async targetFor(project: AvaloniaProject, format: LocalizationFormat, dirUri: vscode.Uri, baseName: string): Promise<LocalizationTarget> {
+  private async targetFor(
+    project: AvaloniaProject,
+    format: LocalizationFormat,
+    dirUri: vscode.Uri,
+    baseName: string,
+  ): Promise<LocalizationTarget> {
     let namespace = this.projects.namespaceForFolder(project, dirUri);
     let className = baseName;
     if (format === 'resx') {
@@ -216,20 +227,7 @@ export class LocalizationService implements vscode.Disposable {
 
   /** Serializes read-modify-write mutations per project so rapid edits never overwrite each other. */
   private enqueue<T>(project: AvaloniaProject, action: () => Promise<T>): Promise<T> {
-    const key = project.uri.toString();
-    const previous = this.writeLocks.get(key) ?? Promise.resolve();
-    const next = previous.catch(() => undefined).then(action);
-    const tail = next.then(
-      () => undefined,
-      () => undefined,
-    );
-    this.writeLocks.set(key, tail);
-    void tail.finally(() => {
-      if (this.writeLocks.get(key) === tail) {
-        this.writeLocks.delete(key);
-      }
-    });
-    return next;
+    return this.writeLocks.run(project.uri.toString(), action);
   }
 
   /** Creates the neutral resource file and its plumbing (designer + csproj items, or Localizer + App.axaml). */
@@ -283,7 +281,9 @@ export class LocalizationService implements vscode.Disposable {
   private async registerDictionary(project: AvaloniaProject, source: string): Promise<void> {
     const [app] = await vscode.workspace.findFiles(new vscode.RelativePattern(project.dirUri, APP_MARKUP_GLOB), EXCLUDE, 1);
     if (!app) {
-      void vscode.window.showWarningMessage(`No App.axaml found in ${project.name}. Merge <ResourceInclude Source="${source}" /> into your application resources.`);
+      void vscode.window.showWarningMessage(
+        `No App.axaml found in ${project.name}. Merge <ResourceInclude Source="${source}" /> into your application resources.`,
+      );
       return;
     }
     const text = await readText(app);
@@ -321,7 +321,9 @@ export class LocalizationService implements vscode.Disposable {
       const text = await readText(file.uri);
       const parsed =
         set.format === 'resx'
-          ? parseResx(text).entries.filter((e) => e.isString).map((e) => ({ key: e.key, value: e.value, comment: e.comment }))
+          ? parseResx(text)
+              .entries.filter((e) => e.isString)
+              .map((e) => ({ key: e.key, value: e.value, comment: e.comment }))
           : parseStringDictionary(text).entries.map((e) => ({ key: e.key, value: e.value, comment: undefined }));
       for (const item of parsed) {
         let entry = entries.get(item.key);
@@ -354,7 +356,8 @@ export class LocalizationService implements vscode.Disposable {
           if (change.value === undefined) {
             text = set.format === 'resx' ? removeResxEntry(text, change.key) : removeDictionaryEntry(text, change.key);
           } else {
-            text = set.format === 'resx' ? setResxValue(text, change.key, change.value) : setDictionaryValue(text, change.key, change.value);
+            text =
+              set.format === 'resx' ? setResxValue(text, change.key, change.value) : setDictionaryValue(text, change.key, change.value);
           }
         }
         await this.write(file.uri, text);
@@ -385,7 +388,11 @@ export class LocalizationService implements vscode.Disposable {
         if (!applied) {
           throw new Error(`Could not update source references for '${oldKey}'.`);
         }
-        await Promise.all([...new Set(usages.map((u) => u.uri.toString()))].map(async (uri) => (await vscode.workspace.openTextDocument(vscode.Uri.parse(uri))).save()));
+        await Promise.all(
+          [...new Set(usages.map((u) => u.uri.toString()))].map(async (uri) =>
+            (await vscode.workspace.openTextDocument(vscode.Uri.parse(uri))).save(),
+          ),
+        );
       }
       for (const file of set.files) {
         const text = await readText(file.uri);
@@ -416,7 +423,7 @@ export class LocalizationService implements vscode.Disposable {
       className: set.target.className,
       resourceName,
       entries: entries.map((e) => ({ key: e.key, value: e.value })),
-      accessModifier: existing ? parseDesigner(existing).access ?? 'public' : 'public',
+      accessModifier: existing ? (parseDesigner(existing).access ?? 'public') : 'public',
     });
     const eol = existing ? detectEol(existing) : detectEol(await readText(neutral.uri));
     const final = withEol(content, eol);

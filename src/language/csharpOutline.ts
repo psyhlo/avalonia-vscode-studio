@@ -27,7 +27,27 @@ export interface ClassInfo {
   readonly members: MemberInfo[];
 }
 
-const MODIFIERS = new Set(['public', 'private', 'protected', 'internal', 'static', 'readonly', 'partial', 'virtual', 'override', 'abstract', 'sealed', 'new', 'required', 'async', 'extern', 'unsafe', 'volatile', 'const', 'event']);
+const MODIFIERS = new Set([
+  'public',
+  'private',
+  'protected',
+  'internal',
+  'static',
+  'readonly',
+  'partial',
+  'virtual',
+  'override',
+  'abstract',
+  'sealed',
+  'new',
+  'required',
+  'async',
+  'extern',
+  'unsafe',
+  'volatile',
+  'const',
+  'event',
+]);
 
 /** `_userName` → `UserName` (CommunityToolkit [ObservableProperty] naming). */
 function observablePropertyName(field: string): string {
@@ -96,7 +116,10 @@ export function outlineCSharp(source: string): ClassInfo[] {
     }
 
     // Attributes: [ObservableProperty], [RelayCommand]
-    if (t.text === '[' && (tokens[i - 1]?.text === ';' || tokens[i - 1]?.text === '{' || tokens[i - 1]?.text === '}' || tokens[i - 1]?.text === ']' || i === 0)) {
+    if (
+      t.text === '[' &&
+      (tokens[i - 1]?.text === ';' || tokens[i - 1]?.text === '{' || tokens[i - 1]?.text === '}' || tokens[i - 1]?.text === ']' || i === 0)
+    ) {
       let j = i + 1;
       let level = 1;
       while (j < tokens.length && level > 0) {
@@ -114,7 +137,11 @@ export function outlineCSharp(source: string): ClassInfo[] {
     }
 
     // class/record/struct/interface declarations
-    if (t.kind === 'identifier' && (t.text === 'class' || t.text === 'record' || t.text === 'struct' || t.text === 'interface') && tokens[i + 1]?.kind === 'identifier') {
+    if (
+      t.kind === 'identifier' &&
+      (t.text === 'class' || t.text === 'record' || t.text === 'struct' || t.text === 'interface') &&
+      tokens[i + 1]?.kind === 'identifier'
+    ) {
       const nameIndex = tokens[i + 1].text === 'class' || tokens[i + 1].text === 'struct' ? i + 2 : i + 1;
       const nameToken = tokens[nameIndex];
       if (!nameToken || nameToken.kind !== 'identifier') {
@@ -167,7 +194,13 @@ export function outlineCSharp(source: string): ClassInfo[] {
       const info: ClassInfo = {
         name: nameToken.text,
         namespace: currentNamespace(),
-        baseTypes: baseTypes.map((b) => b.replace(/^global::/, '').replace(/<.*$/, '').split('.').pop()!),
+        baseTypes: baseTypes.map((b) =>
+          b
+            .replace(/^global::/, '')
+            .replace(/<.*$/, '')
+            .split('.')
+            .pop()!,
+        ),
         offset: nameToken.start,
         members: [],
       };
@@ -291,7 +324,13 @@ export function outlineCSharp(source: string): ClassInfo[] {
     if (isEvent) {
       owner.info.members.push({ name: nameToken.text, kind: 'event', type, offset: nameToken.start, isPublic });
     } else if (after === '{' || after === '=>') {
-      owner.info.members.push({ name: nameToken.text, kind: 'property', type, offset: nameToken.start, isPublic: isPublic || attrs.includes('ObservableProperty') });
+      owner.info.members.push({
+        name: nameToken.text,
+        kind: 'property',
+        type,
+        offset: nameToken.start,
+        isPublic: isPublic || attrs.includes('ObservableProperty'),
+      });
     } else if (after === '(') {
       // Method: capture the parameter list.
       let k = j + 2;
@@ -303,13 +342,34 @@ export function outlineCSharp(source: string): ClassInfo[] {
         k++;
       }
       const parameters = source.slice(start, tokens[k - 1].start).trim();
-      owner.info.members.push({ name: nameToken.text, kind: 'method', type, offset: nameToken.start, parameters, isPublic, isStatic, isOverride });
+      owner.info.members.push({
+        name: nameToken.text,
+        kind: 'method',
+        type,
+        offset: nameToken.start,
+        parameters,
+        isPublic,
+        isStatic,
+        isOverride,
+      });
       if (attrs.includes('RelayCommand')) {
-        owner.info.members.push({ name: relayCommandName(nameToken.text), kind: 'command', type: 'IRelayCommand', offset: nameToken.start, isPublic: true });
+        owner.info.members.push({
+          name: relayCommandName(nameToken.text),
+          kind: 'command',
+          type: 'IRelayCommand',
+          offset: nameToken.start,
+          isPublic: true,
+        });
       }
     } else if (after === ';' || after === '=' || after === ',') {
       if (attrs.includes('ObservableProperty')) {
-        owner.info.members.push({ name: observablePropertyName(nameToken.text), kind: 'property', type, offset: nameToken.start, isPublic: true });
+        owner.info.members.push({
+          name: observablePropertyName(nameToken.text),
+          kind: 'property',
+          type,
+          offset: nameToken.start,
+          isPublic: true,
+        });
       } else {
         owner.info.members.push({ name: nameToken.text, kind: 'field', type, offset: nameToken.start, isPublic, isStatic });
       }

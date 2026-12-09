@@ -63,7 +63,12 @@ export class TranslationStudioPanel implements vscode.Disposable {
   private constructor(
     panel: vscode.WebviewPanel,
     extensionUri: vscode.Uri,
-    private readonly services: { localization: LocalizationService; extraction: ExtractionService; translator: AutoTranslator; logger: Logger },
+    private readonly services: {
+      localization: LocalizationService;
+      extraction: ExtractionService;
+      translator: AutoTranslator;
+      logger: Logger;
+    },
   ) {
     this.panel = panel;
     panel.webview.html = webviewHtml(panel.webview, extensionUri, 'studio', 'Translation Studio');
@@ -219,7 +224,10 @@ export class TranslationStudioPanel implements vscode.Disposable {
           const document = await vscode.workspace.openTextDocument(uri);
           const line = Number.isFinite(message.line) ? Math.max(0, Math.trunc(message.line)) : 0;
           const position = new vscode.Position(line, 0);
-          await vscode.window.showTextDocument(document, { selection: new vscode.Range(position, position), viewColumn: vscode.ViewColumn.Beside });
+          await vscode.window.showTextDocument(document, {
+            selection: new vscode.Range(position, position),
+            viewColumn: vscode.ViewColumn.Beside,
+          });
           return;
         }
         case 'exportCsv':
@@ -297,7 +305,11 @@ export class TranslationStudioPanel implements vscode.Disposable {
     const references = this.usages?.get(key)?.length ?? 0;
     const choice = await vscode.window.showWarningMessage(
       `Delete '${key}' from all languages?`,
-      { modal: true, detail: references > 0 ? `It is still referenced ${references} time(s); those references will no longer compile or resolve.` : undefined },
+      {
+        modal: true,
+        detail:
+          references > 0 ? `It is still referenced ${references} time(s); those references will no longer compile or resolve.` : undefined,
+      },
       'Delete',
     );
     if (choice === 'Delete') {
@@ -330,7 +342,11 @@ export class TranslationStudioPanel implements vscode.Disposable {
         culture: c.name,
       }));
       picks.unshift({ label: '$(edit) Other culture…', description: 'Type any .NET culture name', alwaysShow: true });
-      const pick = await vscode.window.showQuickPick(picks, { title: 'Add Language', placeHolder: 'Select a culture', matchOnDescription: true });
+      const pick = await vscode.window.showQuickPick(picks, {
+        title: 'Add Language',
+        placeHolder: 'Select a culture',
+        matchOnDescription: true,
+      });
       if (!pick) {
         return;
       }
@@ -340,7 +356,11 @@ export class TranslationStudioPanel implements vscode.Disposable {
           title: 'Add Language',
           prompt: 'Culture name, e.g. bg-BG, pt-BR, sr-Latn-RS',
           validateInput: (value) =>
-            !isValidCultureName(value.trim()) ? 'Not a valid culture name.' : existing.has(value.trim()) ? 'This language already exists.' : undefined,
+            !isValidCultureName(value.trim())
+              ? 'Not a valid culture name.'
+              : existing.has(value.trim())
+                ? 'This language already exists.'
+                : undefined,
         });
       }
       if (culture) {
@@ -353,7 +373,11 @@ export class TranslationStudioPanel implements vscode.Disposable {
     await this.requireSet(async (set) => {
       const table = await this.services.localization.load(set);
       const header = ['key', ...table.cultures.map((c) => c || set.defaultCulture), 'comment'];
-      const rows = [...table.entries].map(([key, entry]) => [key, ...table.cultures.map((c) => entry.values.get(c) ?? ''), entry.comment ?? '']);
+      const rows = [...table.entries].map(([key, entry]) => [
+        key,
+        ...table.cultures.map((c) => entry.values.get(c) ?? ''),
+        entry.comment ?? '',
+      ]);
       const target = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.joinPath(set.dirUri, `${set.baseName}.csv`),
         filters: { CSV: ['csv'] },
@@ -482,7 +506,9 @@ export class TranslationStudioPanel implements vscode.Disposable {
         items: this.extraction.map(({ fileUri: _f, raw: _r, source: _s, ...row }) => row),
         scope: '',
       });
-      const skipped = result.skippedFiles.length ? ` Skipped ${result.skippedFiles.length} file(s) changed since the scan: ${result.skippedFiles.join(', ')}.` : '';
+      const skipped = result.skippedFiles.length
+        ? ` Skipped ${result.skippedFiles.length} file(s) changed since the scan: ${result.skippedFiles.join(', ')}.`
+        : '';
       void vscode.window.showInformationMessage(`Extracted ${result.extracted} string(s) from ${result.files} file(s).${skipped}`);
     });
     await this.scanUsages();

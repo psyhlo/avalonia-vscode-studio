@@ -33,8 +33,19 @@ const isDefault = (field: SettingField) => JSON.stringify(field.value) === JSON.
 
 /** Example for the key naming pattern so the effect of tokens is visible. */
 function keyExample(pattern: string): string {
-  const values: Record<string, string> = { View: 'LoginView', Element: 'SubmitButton', Control: 'SubmitButton', Property: 'Content', Text: 'SignIn' };
-  return pattern.replace(/\{(\w+)\}/g, (_m, token: string) => values[token] ?? '').replace(/_+/g, '_').replace(/^_|_$/g, '') || '(empty)';
+  const values: Record<string, string> = {
+    View: 'LoginView',
+    Element: 'SubmitButton',
+    Control: 'SubmitButton',
+    Property: 'Content',
+    Text: 'SignIn',
+  };
+  return (
+    pattern
+      .replace(/\{(\w+)\}/g, (_m, token: string) => values[token] ?? '')
+      .replace(/_+/g, '_')
+      .replace(/^_|_$/g, '') || '(empty)'
+  );
 }
 
 function renderField(field: SettingField): HTMLElement {
@@ -45,7 +56,11 @@ function renderField(field: SettingField): HTMLElement {
       control = h(
         'label',
         { class: 'switch' },
-        h('input', { type: 'checkbox', checked: field.value === true, onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }),
+        h('input', {
+          type: 'checkbox',
+          checked: field.value === true,
+          onchange: (e: Event) => set((e.target as HTMLInputElement).checked),
+        }),
         h('span', { class: 'slider' }),
       );
       break;
@@ -102,7 +117,12 @@ function renderField(field: SettingField): HTMLElement {
         'div',
         { class: 'tags' },
         items.map((item) =>
-          h('span', { class: 'tag' }, h('span', { class: 'mono' }, item), iconButton('close', `Remove ${item}`, () => set(items.filter((i) => i !== item)), 'small')),
+          h(
+            'span',
+            { class: 'tag' },
+            h('span', { class: 'mono' }, item),
+            iconButton('close', `Remove ${item}`, () => set(items.filter((i) => i !== item)), 'small'),
+          ),
         ),
         input,
         iconButton('add', 'Add', add),
@@ -133,7 +153,9 @@ function renderField(field: SettingField): HTMLElement {
       { class: 'label' },
       h('span', { class: 'name' }, field.label),
       field.userOnly ? h('span', { class: 'badge subtle', title: 'Stored in User settings only for security' }, 'user only') : null,
-      field.workspaceOverride && !field.userOnly ? h('span', { class: 'badge subtle', title: 'Set in the workspace settings (overrides the user value)' }, 'workspace') : null,
+      field.workspaceOverride && !field.userOnly
+        ? h('span', { class: 'badge subtle', title: 'Set in the workspace settings (overrides the user value)' }, 'workspace')
+        : null,
       !isDefault(field) ? iconButton('discard', 'Reset to default', () => send({ type: 'reset', key: field.key }), 'small') : null,
     ),
     field.description ? h('div', { class: 'description' }, field.description) : null,
@@ -167,10 +189,23 @@ function render(): void {
       h(
         'div',
         { class: 'scope', role: 'radiogroup', 'aria-label': 'Save to' },
-        h('button', { class: scope === 'user' ? 'active' : '', onclick: () => send({ type: 'scope', scope: 'user' }), title: 'Save to your user settings' }, 'User'),
         h(
           'button',
-          { class: scope === 'workspace' ? 'active' : '', disabled: !hasWorkspace, onclick: () => send({ type: 'scope', scope: 'workspace' }), title: 'Save to this workspace (.vscode/settings.json)' },
+          {
+            class: scope === 'user' ? 'active' : '',
+            onclick: () => send({ type: 'scope', scope: 'user' }),
+            title: 'Save to your user settings',
+          },
+          'User',
+        ),
+        h(
+          'button',
+          {
+            class: scope === 'workspace' ? 'active' : '',
+            disabled: !hasWorkspace,
+            onclick: () => send({ type: 'scope', scope: 'workspace' }),
+            title: 'Save to this workspace (.vscode/settings.json)',
+          },
           'Workspace',
         ),
       ),
@@ -214,9 +249,7 @@ function renderBody(): void {
   const visibleTabs = query ? tabs : tabs.filter((t) => t.id === active);
   for (const tab of visibleTabs) {
     for (const section of tab.sections) {
-      const fields = section.fields.filter(
-        (f) => !query || `${f.label} ${f.key} ${f.description ?? ''}`.toLowerCase().includes(query),
-      );
+      const fields = section.fields.filter((f) => !query || `${f.label} ${f.key} ${f.description ?? ''}`.toLowerCase().includes(query));
       if (fields.length === 0) {
         continue;
       }

@@ -35,9 +35,9 @@
 ---
 
 <p align="center">
-  <img src="docs/images/live-previewer.png" alt="Avalonia Studio Live AXAML Previewer with Inspector & Wireframe Fallback" width="100%" />
+  <img src="docs/images/demo.gif" alt="Avalonia Studio Interactive Overview — Live Previewer, Translation Studio, Control Center & Settings UI" width="100%" />
   <br/>
-  <sub><b>Live AXAML Previewer</b> — real-time interactive rendering over <code>avalonia-remote</code> with Fluent/Simple/High-Contrast themes, device presets, culture switcher, custom-control Inspector, and DI Wireframe fallback.</sub>
+  <sub><b>Avalonia Studio in Action</b> — real-time interactive AXAML Previewer (Inspector &amp; DI Wireframe fallback), multi-locale Translation Studio, Control Center sidebar, and visual Settings UI.</sub>
 </p>
 
 ---
@@ -58,6 +58,14 @@ Developing cross-platform Avalonia UI apps in VS Code shouldn't require juggling
 ---
 
 ## Screenshots
+
+### Live AXAML Previewer & Custom-Control Sandbox
+
+<p align="center">
+  <img src="docs/images/live-previewer.png" alt="Avalonia Studio Live AXAML Previewer with Inspector & Wireframe Fallback" width="100%" />
+  <br/>
+  <sub>Real-time interactive rendering over <code>avalonia-remote</code> with Fluent/Simple/High-Contrast themes, device presets, culture switcher, custom-control Inspector, and DI Wireframe fallback.</sub>
+</p>
 
 ### Translation Studio (End-to-End Localization)
 
@@ -207,10 +215,12 @@ See [SECURITY.md](SECURITY.md) for the full security policy and [docs/AUDIT_FIXE
 npm ci
 npm run check-types        # strict TypeScript checks (extension host + webviews)
 npm run lint               # type-aware ESLint across src/ and test/
-npm test                   # 163 fast unit tests (node:test) for all pure modules
+npm run format:check       # Prettier style check (use `npm run format` to fix)
+npm test                   # 170 fast unit tests (node:test) for all pure modules
 npm run compile            # type-check + bundle to dist/
 npm run watch              # incremental esbuild watcher (used by F5 debugging)
 npm run test:integration   # 17 VS Code integration tests (set AVALONIA_IT_BUILD=1 for build + live previewer)
+npm run schema:gen         # regenerate data/avalonia-schema.json from Avalonia assemblies
 npm run package            # production minified bundle
 npm run vsix               # build .vsix package
 ```

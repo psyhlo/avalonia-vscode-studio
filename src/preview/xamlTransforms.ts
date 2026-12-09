@@ -24,10 +24,11 @@ export interface PreviewTransformOptions {
   readonly wrapContent?: boolean;
 }
 
-
 /** Range covering the content (non property-element children and text) of an element, if contiguous. */
 function contentSpan(text: string, element: ElementRange, ranges: readonly ElementRange[]): { start: number; end: number } | undefined {
-  const children = ranges.filter((r) => r.depth === element.depth + 1 && r.tag.start >= element.contentStart && r.end <= element.contentEnd);
+  const children = ranges.filter(
+    (r) => r.depth === element.depth + 1 && r.tag.start >= element.contentStart && r.end <= element.contentEnd,
+  );
   const content = children.filter((c) => !isPropertyElement(c.tag.name));
   if (content.length === 0) {
     const inner = text.slice(element.contentStart, element.contentEnd);
@@ -44,7 +45,8 @@ function contentSpan(text: string, element: ElementRange, ranges: readonly Eleme
   return { start, end };
 }
 
-const scopeOpen = (theme: PreviewTheme) => `<ThemeVariantScope RequestedThemeVariant="${theme}"><Panel Background="{DynamicResource SystemRegionBrush}">`;
+const scopeOpen = (theme: PreviewTheme) =>
+  `<ThemeVariantScope RequestedThemeVariant="${theme}"><Panel Background="{DynamicResource SystemRegionBrush}">`;
 const scopeClose = '</Panel></ThemeVariantScope>';
 
 function wrapped(content: string, theme: PreviewTheme): string {
@@ -83,7 +85,11 @@ export function transformForPreview(source: string, options: PreviewTransformOpt
         edits.push({ start, end: attr.valueEnd + (attr.quote ? 1 : 0), newText: '' });
       }
     }
-    edits.push({ start: rootInsert, end: rootInsert, newText: ` Design.Width="${Math.round(options.size.width)}" Design.Height="${Math.round(options.size.height)}"` });
+    edits.push({
+      start: rootInsert,
+      end: rootInsert,
+      newText: ` Design.Width="${Math.round(options.size.width)}" Design.Height="${Math.round(options.size.height)}"`,
+    });
   }
 
   if (options.theme && options.theme !== 'Default') {

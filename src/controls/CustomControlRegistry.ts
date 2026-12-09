@@ -229,7 +229,9 @@ export class CustomControlRegistry implements vscode.Disposable {
         needsTheme(kind) &&
         controlThemes.length === 0 &&
         !markupUri &&
-        !members.some((m) => (m.kind === 'method' && m.name === 'Render' && m.isOverride) || (m.kind === 'property' && m.name === 'StyleKeyOverride')),
+        !members.some(
+          (m) => (m.kind === 'method' && m.name === 'Render' && m.isOverride) || (m.kind === 'property' && m.name === 'StyleKeyOverride'),
+        ),
     };
   }
 

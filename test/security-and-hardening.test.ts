@@ -158,7 +158,9 @@ describe('MSBuild hardening and CPM fixes', () => {
 
   it('resolves self-appending TargetFrameworks across buildProps and csproj', () => {
     const buildProps = parseMsBuildXml('<Project><PropertyGroup><TargetFrameworks>net9.0</TargetFrameworks></PropertyGroup></Project>');
-    const csproj = parseMsBuildXml('<Project><PropertyGroup><TargetFrameworks>$(TargetFrameworks);net9.0-browser</TargetFrameworks></PropertyGroup></Project>');
+    const csproj = parseMsBuildXml(
+      '<Project><PropertyGroup><TargetFrameworks>$(TargetFrameworks);net9.0-browser</TargetFrameworks></PropertyGroup></Project>',
+    );
     const model = evaluateProject('MyApp', csproj, { buildProps });
     assert.deepEqual(model.targetFrameworks, ['net9.0', 'net9.0-browser']);
   });
@@ -192,7 +194,7 @@ describe('MSBuild hardening and CPM fixes', () => {
 describe('XML, XAML, App registration, and sandbox fixes', () => {
   it('strips illegal XML 1.0 control characters and escapes single quotes in attributes', () => {
     assert.equal(escapeXmlText('a\u0000b\u0008c\td\ne'), 'abc\td\ne');
-    assert.equal(escapeXmlAttribute("it's \"quoted\""), 'it&apos;s &quot;quoted&quot;');
+    assert.equal(escapeXmlAttribute('it\'s "quoted"'), 'it&apos;s &quot;quoted&quot;');
   });
 
   it('handles unquoted attributes stopped by < and invalid Unicode code points in entities', () => {
@@ -221,7 +223,8 @@ describe('XML, XAML, App registration, and sandbox fixes', () => {
   });
 
   it('handles single-quoted attributes in csprojEdit and escapes special characters', () => {
-    const csproj = "<Project Sdk='Microsoft.NET.Sdk'><ItemGroup><PackageReference Include='Avalonia.Diagnostics' Version='11.2.0' /></ItemGroup></Project>";
+    const csproj =
+      "<Project Sdk='Microsoft.NET.Sdk'><ItemGroup><PackageReference Include='Avalonia.Diagnostics' Version='11.2.0' /></ItemGroup></Project>";
     const updated = makeDebugOnlyReference(csproj, 'Avalonia.Diagnostics');
     assert.ok(updated && updated.includes('Condition='));
     const withResx = ensureResxDesignerItems('<Project Sdk="Microsoft.NET.Sdk"></Project>', 'Lang/A&B.resx');
@@ -242,7 +245,10 @@ describe('XML, XAML, App registration, and sandbox fixes', () => {
       wireframes: new Map(),
       includes: [],
     });
-    assert.match(out, /<ThemeVariantScope[^>]*><ThemeVariantScope\.Styles>[\s\S]*<\/ThemeVariantScope\.Styles><Panel[^>]*><local:Badge \/>[\s\S]*<\/Panel><\/ThemeVariantScope>/);
+    assert.match(
+      out,
+      /<ThemeVariantScope[^>]*><ThemeVariantScope\.Styles>[\s\S]*<\/ThemeVariantScope\.Styles><Panel[^>]*><local:Badge \/>[\s\S]*<\/Panel><\/ThemeVariantScope>/,
+    );
   });
 
   it('handles special characters in isolatedControlXaml, controlsMentioned, and transformForPreview', () => {
@@ -270,7 +276,8 @@ describe('i18n, C# outline, language, and naming hardening', () => {
     resx = renameResxEntry(resx, 'Old', 'Price$&1');
     assert.ok(resx.includes('name="Price$&amp;1"'));
 
-    let dict = '<ResourceDictionary xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">\n  <x:String x:Key="Old">Value</x:String>\n</ResourceDictionary>\n';
+    let dict =
+      '<ResourceDictionary xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">\n  <x:String x:Key="Old">Value</x:String>\n</ResourceDictionary>\n';
     dict = renameDictionaryEntry(dict, 'Old', "Key$'1");
     assert.ok(dict.includes('x:Key="Key$&apos;1"'));
   });
@@ -359,12 +366,16 @@ describe('i18n, C# outline, language, and naming hardening', () => {
     assert.equal(formatColor({ r: 255.2, g: 0.1, b: 0, a: 1 }, true), 'Red');
     assert.equal(selectorContext('Button.primary:pointer').kind, 'pseudo');
     assert.equal(findThemeDefinitions('<Styles xmlns:local="using:App"><Style Selector=":is(local|Badge)" /></Styles>').length, 1);
-    assert.equal(isIncludedBy('<Application><!-- <ResourceInclude Source="Themes/Badge.axaml" /> --></Application>', 'Themes/Badge.axaml'), false);
+    assert.equal(
+      isIncludedBy('<Application><!-- <ResourceInclude Source="Themes/Badge.axaml" /> --></Application>', 'Themes/Badge.axaml'),
+      false,
+    );
     assert.equal(isIncludedBy("<Application><ResourceInclude Source='Themes/Badge.axaml' /></Application>", 'Themes/Badge.axaml'), true);
   });
 
   it('handles wireViewModel with commented Design.DataContext and extractToUserControl with prefix collision', () => {
-    const view = '<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:Other">\n  <!-- <Design.DataContext /> -->\n  <Button Content="Hi" />\n</UserControl>';
+    const view =
+      '<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:Other">\n  <!-- <Design.DataContext /> -->\n  <Button Content="Hi" />\n</UserControl>';
     const wired = wireViewModel(view, { name: 'MainViewModel', namespace: 'MyApp.ViewModels' });
     assert.match(wired, /<Design\.DataContext>/);
 

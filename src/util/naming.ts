@@ -1,14 +1,83 @@
 // C# identifier and namespace helpers. Pure module (no `vscode` import).
 
 const CSHARP_KEYWORDS = new Set([
-  'abstract', 'as', 'base', 'bool', 'break', 'byte', 'case', 'catch', 'char', 'checked', 'class',
-  'const', 'continue', 'decimal', 'default', 'delegate', 'do', 'double', 'else', 'enum', 'event',
-  'explicit', 'extern', 'false', 'finally', 'fixed', 'float', 'for', 'foreach', 'goto', 'if',
-  'implicit', 'in', 'int', 'interface', 'internal', 'is', 'lock', 'long', 'namespace', 'new',
-  'null', 'object', 'operator', 'out', 'override', 'params', 'private', 'protected', 'public',
-  'readonly', 'ref', 'return', 'sbyte', 'sealed', 'short', 'sizeof', 'stackalloc', 'static',
-  'string', 'struct', 'switch', 'this', 'throw', 'true', 'try', 'typeof', 'uint', 'ulong',
-  'unchecked', 'unsafe', 'ushort', 'using', 'virtual', 'void', 'volatile', 'while',
+  'abstract',
+  'as',
+  'base',
+  'bool',
+  'break',
+  'byte',
+  'case',
+  'catch',
+  'char',
+  'checked',
+  'class',
+  'const',
+  'continue',
+  'decimal',
+  'default',
+  'delegate',
+  'do',
+  'double',
+  'else',
+  'enum',
+  'event',
+  'explicit',
+  'extern',
+  'false',
+  'finally',
+  'fixed',
+  'float',
+  'for',
+  'foreach',
+  'goto',
+  'if',
+  'implicit',
+  'in',
+  'int',
+  'interface',
+  'internal',
+  'is',
+  'lock',
+  'long',
+  'namespace',
+  'new',
+  'null',
+  'object',
+  'operator',
+  'out',
+  'override',
+  'params',
+  'private',
+  'protected',
+  'public',
+  'readonly',
+  'ref',
+  'return',
+  'sbyte',
+  'sealed',
+  'short',
+  'sizeof',
+  'stackalloc',
+  'static',
+  'string',
+  'struct',
+  'switch',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'typeof',
+  'uint',
+  'ulong',
+  'unchecked',
+  'unsafe',
+  'ushort',
+  'using',
+  'virtual',
+  'void',
+  'volatile',
+  'while',
 ]);
 
 const RESERVED_WINDOWS_NAMES = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i;
@@ -51,9 +120,7 @@ export function sanitizeNamespace(raw: string): string {
 
 /** Appends folder segments to a root namespace, the same way Visual Studio does for new items. */
 export function combineNamespace(rootNamespace: string, folderSegments: readonly string[]): string {
-  const parts = [rootNamespace, ...folderSegments]
-    .flatMap((segment) => segment.split('.'))
-    .filter((segment) => segment.length > 0);
+  const parts = [rootNamespace, ...folderSegments].flatMap((segment) => segment.split('.')).filter((segment) => segment.length > 0);
   return sanitizeNamespace(parts.join('.'));
 }
 
@@ -110,7 +177,5 @@ export function viewModelNameFor(viewName: string): string {
 /** Splits `My.App.Views.MainWindow` into namespace and type name. */
 export function splitQualifiedName(qualified: string): { namespace: string; name: string } {
   const index = qualified.lastIndexOf('.');
-  return index < 0
-    ? { namespace: '', name: qualified }
-    : { namespace: qualified.slice(0, index), name: qualified.slice(index + 1) };
+  return index < 0 ? { namespace: '', name: qualified } : { namespace: qualified.slice(0, index), name: qualified.slice(index + 1) };
 }

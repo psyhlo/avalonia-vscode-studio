@@ -1,30 +1,39 @@
 import * as vscode from 'vscode';
 import type { Logger } from '../util/logger';
-import type { HostToSettings, SettingField, SettingsTab, SettingsTabId, SettingsToHost } from './settingsProtocol';
+import {
+  validateSettingValue,
+  type HostToSettings,
+  type ManifestPropertyMeta,
+  type SettingField,
+  type SettingsTab,
+  type SettingsTabId,
+  type SettingsToHost,
+} from './settingsProtocol';
 import { webviewHtml, webviewRoots } from './webviewHtml';
 
-interface ManifestProperty {
-  type?: string | string[];
-  enum?: string[];
-  enumDescriptions?: string[];
-  description?: string;
-  markdownDescription?: string;
-  default?: unknown;
-  scope?: string;
-  minimum?: number;
-  maximum?: number;
-}
+type ManifestProperty = ManifestPropertyMeta;
 
 /** Layout of the Settings UI; field metadata (types, enums, docs) comes from package.json. */
-const LAYOUT: readonly { id: SettingsTabId; title: string; icon: string; sections: readonly { title: string; keys: readonly string[] }[] }[] = [
+const LAYOUT: readonly {
+  id: SettingsTabId;
+  title: string;
+  icon: string;
+  sections: readonly { title: string; keys: readonly string[] }[];
+}[] = [
   {
     id: 'preview',
     title: 'Previewer',
     icon: 'open-preview',
     sections: [
       { title: 'Building', keys: ['preview.autoBuildOnSave', 'preview.buildBeforePreview', 'preview.wireframeFallback'] },
-      { title: 'Appearance', keys: ['preview.themeFamily', 'preview.defaultTheme', 'preview.defaultCulture', 'preview.defaultDevice', 'preview.globalResources'] },
-      { title: 'Host', keys: ['preview.autoOpen', 'preview.transportPort', 'preview.designerHostPath', 'dotnet.path', 'build.stopCompilerServerOnExit'] },
+      {
+        title: 'Appearance',
+        keys: ['preview.themeFamily', 'preview.defaultTheme', 'preview.defaultCulture', 'preview.defaultDevice', 'preview.globalResources'],
+      },
+      {
+        title: 'Host',
+        keys: ['preview.autoOpen', 'preview.transportPort', 'preview.designerHostPath', 'dotnet.path', 'build.stopCompilerServerOnExit'],
+      },
     ],
   },
   {
@@ -32,7 +41,10 @@ const LAYOUT: readonly { id: SettingsTabId; title: string; icon: string; section
     title: 'Localization (i18n)',
     icon: 'globe',
     sections: [
-      { title: 'Architecture', keys: ['i18n.format', 'i18n.resourceDirectory', 'i18n.resourceBaseName', 'i18n.defaultCulture', 'i18n.xmlnsPrefix'] },
+      {
+        title: 'Architecture',
+        keys: ['i18n.format', 'i18n.resourceDirectory', 'i18n.resourceBaseName', 'i18n.defaultCulture', 'i18n.xmlnsPrefix'],
+      },
       { title: 'Extraction', keys: ['i18n.keyPattern', 'i18n.localizableAttributes'] },
       { title: 'Exclusion rules (C#)', keys: ['i18n.ignoredInvocations', 'i18n.ignoredTypes', 'i18n.ignoredAttributes'] },
       { title: 'Translation', keys: ['i18n.translation.endpoint', 'i18n.translation.model', 'inlayHints.localizedValues'] },
@@ -44,7 +56,10 @@ const LAYOUT: readonly { id: SettingsTabId; title: string; icon: string; section
     icon: 'symbol-class',
     sections: [
       { title: 'MVVM', keys: ['mvvm.framework', 'project.mvvmToolkit', 'items.createViewModel'] },
-      { title: 'Files and namespaces', keys: ['items.namespaceStrategy', 'items.fileScopedNamespaces', 'items.registerInApp', 'items.openAfterCreate', 'fileNesting.mode'] },
+      {
+        title: 'Files and namespaces',
+        keys: ['items.namespaceStrategy', 'items.fileScopedNamespaces', 'items.registerInApp', 'items.openAfterCreate', 'fileNesting.mode'],
+      },
       { title: 'Editor', keys: ['colorDecorators.enabled', 'project.defaultFramework'] },
     ],
   },
@@ -153,7 +168,15 @@ export class SettingsPanel implements vscode.Disposable {
       key: fullKey,
       label: humanize(key),
       description,
-      type: meta?.enum ? 'enum' : type === 'boolean' ? 'boolean' : type === 'number' || type === 'integer' ? 'number' : type === 'array' ? 'list' : 'string',
+      type: meta?.enum
+        ? 'enum'
+        : type === 'boolean'
+          ? 'boolean'
+          : type === 'number' || type === 'integer'
+            ? 'number'
+            : type === 'array'
+              ? 'list'
+              : 'string',
       options: meta?.enum?.map((value, i) => ({ value, label: value, description: meta.enumDescriptions?.[i] })),
       value: scopedValue,
       defaultValue: inspect?.defaultValue ?? meta?.default,
@@ -193,43 +216,13 @@ export class SettingsPanel implements vscode.Disposable {
     if (this.isUserOnly(fullKey, meta)) {
       return vscode.ConfigurationTarget.Global;
     }
-    return this.scope === 'workspace' && vscode.workspace.workspaceFolders?.length ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+    return this.scope === 'workspace' && vscode.workspace.workspaceFolders?.length
+      ? vscode.ConfigurationTarget.Workspace
+      : vscode.ConfigurationTarget.Global;
   }
 
   private validateValue(meta: ManifestProperty, value: unknown): { ok: true; value: unknown } | { ok: false; reason: string } {
-    if (meta.enum) {
-      if (typeof value !== 'string' || !meta.enum.includes(value)) {
-        return { ok: false, reason: 'value is not in allowed enum options' };
-      }
-      return { ok: true, value };
-    }
-    const type = Array.isArray(meta.type) ? meta.type[0] : meta.type;
-    switch (type) {
-      case 'boolean':
-        return typeof value === 'boolean' ? { ok: true, value } : { ok: false, reason: 'expected boolean' };
-      case 'number':
-      case 'integer': {
-        if (typeof value !== 'number' || !Number.isFinite(value)) {
-          return { ok: false, reason: 'expected finite number' };
-        }
-        const normalized = type === 'integer' ? Math.trunc(value) : value;
-        if (meta.minimum !== undefined && normalized < meta.minimum) {
-          return { ok: false, reason: `must be >= ${meta.minimum}` };
-        }
-        if (meta.maximum !== undefined && normalized > meta.maximum) {
-          return { ok: false, reason: `must be <= ${meta.maximum}` };
-        }
-        return { ok: true, value: normalized };
-      }
-      case 'array':
-        if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
-          return { ok: false, reason: 'expected array of strings' };
-        }
-        return { ok: true, value };
-      case 'string':
-      default:
-        return typeof value === 'string' ? { ok: true, value } : { ok: false, reason: 'expected string' };
-    }
+    return validateSettingValue(meta, value);
   }
 
   private async handle(message: SettingsToHost): Promise<void> {
@@ -283,12 +276,16 @@ export class SettingsPanel implements vscode.Disposable {
           this.push();
           return;
         case 'openJson':
-          await vscode.commands.executeCommand(this.scope === 'workspace' ? 'workbench.action.openWorkspaceSettingsFile' : 'workbench.action.openSettingsJson');
+          await vscode.commands.executeCommand(
+            this.scope === 'workspace' ? 'workbench.action.openWorkspaceSettingsFile' : 'workbench.action.openSettingsJson',
+          );
           return;
       }
     } catch (error) {
       this.logger.error('Settings update failed', error);
-      void vscode.window.showErrorMessage(`Avalonia: could not update the setting (${error instanceof Error ? error.message : String(error)}).`);
+      void vscode.window.showErrorMessage(
+        `Avalonia: could not update the setting (${error instanceof Error ? error.message : String(error)}).`,
+      );
     }
   }
 }

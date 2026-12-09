@@ -129,7 +129,11 @@ export function addResourceInclude(appXaml: string, source: string): XmlEditResu
     if (mergedSelfClosing) {
       const start = innerStart + mergedSelfClosing.index;
       const indentation = indentOf(appXaml, start);
-      const replacement = ['<ResourceDictionary.MergedDictionaries>', `${indentation}${unit}${include}`, `${indentation}</ResourceDictionary.MergedDictionaries>`].join(eol);
+      const replacement = [
+        '<ResourceDictionary.MergedDictionaries>',
+        `${indentation}${unit}${include}`,
+        `${indentation}</ResourceDictionary.MergedDictionaries>`,
+      ].join(eol);
       return {
         text: appXaml.slice(0, start) + replacement + appXaml.slice(start + mergedSelfClosing[0].length),
         changed: true,
@@ -177,7 +181,13 @@ export function addResourceInclude(appXaml: string, source: string): XmlEditResu
     return { text: appXaml.slice(0, innerStart) + eol + block + eol + tail, changed: true };
   }
 
-  const fullBlock = ['<Application.Resources>', unit + '<ResourceDictionary>', ...mergedBlock.map((line) => unit + unit + line), unit + '</ResourceDictionary>', '</Application.Resources>'];
+  const fullBlock = [
+    '<Application.Resources>',
+    unit + '<ResourceDictionary>',
+    ...mergedBlock.map((line) => unit + unit + line),
+    unit + '</ResourceDictionary>',
+    '</Application.Resources>',
+  ];
 
   // 4. Self-closing <Application.Resources/>.
   const selfClosing = /<Application\.Resources\s*\/>/.exec(masked);

@@ -42,7 +42,12 @@ export class DevToolsHelper {
       } else if (expected.version && reference.version && reference.version !== expected.version) {
         note = ` Its version (${reference.version}) differs from Avalonia (${expected.version}); keep them aligned.`;
       }
-      await this.checkAttachCall(scope, expected.attachSnippet, expected.attachHint, `${reference.name} is referenced by ${owner.name}.${note}`);
+      await this.checkAttachCall(
+        scope,
+        expected.attachSnippet,
+        expected.attachHint,
+        `${reference.name} is referenced by ${owner.name}.${note}`,
+      );
       return;
     }
 

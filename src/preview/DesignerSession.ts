@@ -80,7 +80,8 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
     return new Promise((resolve, reject) => {
       let settled = false;
       const timer = setTimeout(
-        () => fail(new Error(`The previewer did not start within ${(this.options.startTimeoutMs ?? 60_000) / 1000}s.\n${this.recentOutput}`)),
+        () =>
+          fail(new Error(`The previewer did not start within ${(this.options.startTimeoutMs ?? 60_000) / 1000}s.\n${this.recentOutput}`)),
         this.options.startTimeoutMs ?? 60_000,
       );
       const fail = (error: Error) => {
@@ -204,7 +205,11 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
           // On Linux/macOS an unhandled .NET exception aborts the process (SIGABRT) and there is no exit code.
           const code = exitCode ?? signal;
           if (!settled) {
-            fail(new Error(`The previewer exited with ${exitCode === null ? 'signal' : 'code'} ${code} before connecting.\n${this.recentOutput}`));
+            fail(
+              new Error(
+                `The previewer exited with ${exitCode === null ? 'signal' : 'code'} ${code} before connecting.\n${this.recentOutput}`,
+              ),
+            );
           } else if (!this.disposed) {
             this.emit('exit', { code, output: this.recentOutput });
           }

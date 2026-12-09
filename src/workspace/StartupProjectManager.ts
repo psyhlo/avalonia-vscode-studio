@@ -152,7 +152,9 @@ export class StartupProjectManager implements vscode.Disposable {
       return;
     }
     if (project.targetFrameworks.length <= 1) {
-      void vscode.window.showInformationMessage(`${project.name} targets a single framework (${project.targetFrameworks[0] ?? 'unknown'}).`);
+      void vscode.window.showInformationMessage(
+        `${project.name} targets a single framework (${project.targetFrameworks[0] ?? 'unknown'}).`,
+      );
       return;
     }
     const current = this.targetFramework;
@@ -207,7 +209,10 @@ export class StartupProjectManager implements vscode.Disposable {
       folder,
       `${command} ${project.name}${framework ? ` (${framework})` : ''}`,
       'avalonia',
-      new vscode.ProcessExecution(config.dotnetPath(), args, { cwd: project.dirUri.fsPath, env: buildEnvironment() as Record<string, string> }),
+      new vscode.ProcessExecution(config.dotnetPath(), args, {
+        cwd: project.dirUri.fsPath,
+        env: buildEnvironment() as Record<string, string>,
+      }),
       '$msCompile',
     );
     task.group = command === 'build' ? vscode.TaskGroup.Build : undefined;
@@ -250,7 +255,8 @@ export class StartupProjectManager implements vscode.Disposable {
 
     if (framework) {
       this.frameworkItem.text = `$(versions) ${framework}`;
-      this.frameworkItem.tooltip = project.targetFrameworks.length > 1 ? 'Avalonia target framework. Click to change.' : 'Avalonia target framework';
+      this.frameworkItem.tooltip =
+        project.targetFrameworks.length > 1 ? 'Avalonia target framework. Click to change.' : 'Avalonia target framework';
       this.frameworkItem.show();
     } else {
       this.frameworkItem.hide();

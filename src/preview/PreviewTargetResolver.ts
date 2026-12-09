@@ -123,7 +123,19 @@ export class PreviewTargetResolver implements vscode.Disposable {
   /** Evaluates the host project with MSBuild to find its outputs and the designer host app. */
   async resolve(file: vscode.Uri, token?: vscode.CancellationToken): Promise<PreviewTarget> {
     const { owner, host, framework } = await this.findHost(file);
-    const props = await this.evaluate(host, framework, ['TargetPath', 'ProjectRuntimeConfigFilePath', 'ProjectDepsFilePath', 'AvaloniaPreviewerNetCoreToolPath', 'NuGetPackageFolders', 'NuGetPackageRoot'], token);
+    const props = await this.evaluate(
+      host,
+      framework,
+      [
+        'TargetPath',
+        'ProjectRuntimeConfigFilePath',
+        'ProjectDepsFilePath',
+        'AvaloniaPreviewerNetCoreToolPath',
+        'NuGetPackageFolders',
+        'NuGetPackageRoot',
+      ],
+      token,
+    );
 
     let hostAppPath = config.section().get<string>('preview.designerHostPath', '').trim() || props.AvaloniaPreviewerNetCoreToolPath;
     if (!hostAppPath) {
@@ -160,7 +172,12 @@ export class PreviewTargetResolver implements vscode.Disposable {
     };
   }
 
-  private async evaluate(project: AvaloniaProject, framework: string, names: readonly string[], token?: vscode.CancellationToken): Promise<Record<string, string>> {
+  private async evaluate(
+    project: AvaloniaProject,
+    framework: string,
+    names: readonly string[],
+    token?: vscode.CancellationToken,
+  ): Promise<Record<string, string>> {
     if (!vscode.workspace.isTrusted) {
       throw new PreviewSetupError('Workspace not trusted', 'Evaluating MSBuild projects requires a trusted workspace.');
     }
@@ -204,7 +221,11 @@ export class PreviewTargetResolver implements vscode.Disposable {
     const built = (await vscode.workspace.fs.stat(output)).mtime;
     const dirs = [...new Map([target.owner, target.host].map((p) => [p.dirUri.toString(), p.dirUri])).values()];
     for (const dir of dirs) {
-      const sources = await vscode.workspace.findFiles(new vscode.RelativePattern(dir, '**/*.{cs,csproj,props,targets,resx}'), EXCLUDE, 5000);
+      const sources = await vscode.workspace.findFiles(
+        new vscode.RelativePattern(dir, '**/*.{cs,csproj,props,targets,resx}'),
+        EXCLUDE,
+        5000,
+      );
       let cursor = 0;
       let stale = false;
       const worker = async () => {

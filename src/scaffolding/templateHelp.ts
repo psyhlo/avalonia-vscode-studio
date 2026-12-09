@@ -15,7 +15,12 @@ export function parseTemplateHelp(help: string): TemplateOptions {
   // Choices are printed inline on the option's own line: `--name <a|b|c>`.
   const choices = (longName: string): string[] | undefined => {
     const match = new RegExp(`--${longName}\\s+<([^>\\r\\n]+)>`).exec(help);
-    return match ? match[1].split('|').map((choice) => choice.trim()).filter((choice) => choice.length > 0) : undefined;
+    return match
+      ? match[1]
+          .split('|')
+          .map((choice) => choice.trim())
+          .filter((choice) => choice.length > 0)
+      : undefined;
   };
   const supportsFramework = /(^|\s)--framework\b/m.test(help);
   const supportsMvvm = /(^|\s)--mvvm\b/m.test(help);

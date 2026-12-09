@@ -2,14 +2,30 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { decodeBson, encodeBson, Int32, Int64 } from '../src/preview/bson';
 import { encodeMessage, guidToBytes, MessageReader, readFrame, readXamlResult, updateXaml } from '../src/preview/designerProtocol';
-import { desktopFramework, parseBuildErrors, previewHosts, referencesProject, xamlProjectPath, type ProjectRef } from '../src/preview/previewTargets';
+import {
+  desktopFramework,
+  parseBuildErrors,
+  previewHosts,
+  referencesProject,
+  xamlProjectPath,
+  type ProjectRef,
+} from '../src/preview/previewTargets';
 import { remap, shadowCopy, shadowDirectoryFor } from '../src/preview/shadowCopy';
 import { transformForPreview } from '../src/preview/xamlTransforms';
 import { fixture } from './helpers';
 
 describe('BSON', () => {
   it('round-trips the value types used by the designer protocol', () => {
-    const encoded = encodeBson({ s: 'héllo', d: 1.5, i: new Int32(7), l: new Int64(1234567890123), b: true, n: null, a: [new Int32(1), new Int32(2)], o: { x: 'y' } });
+    const encoded = encodeBson({
+      s: 'héllo',
+      d: 1.5,
+      i: new Int32(7),
+      l: new Int64(1234567890123),
+      b: true,
+      n: null,
+      a: [new Int32(1), new Int32(2)],
+      o: { x: 'y' },
+    });
     assert.deepEqual(decodeBson(encoded), { s: 'héllo', d: 1.5, i: 7, l: 1234567890123, b: true, n: null, a: [1, 2], o: { x: 'y' } });
   });
 
@@ -33,21 +49,36 @@ describe('designer protocol', () => {
 
   it('frames messages and reassembles them from arbitrary chunks', () => {
     const one = updateXaml('<Window/>', 'C:/app/App.dll', '/MainWindow.axaml');
-    const two = encodeMessage('updateXamlResult', { Error: 'Boom', Exception: { ExceptionType: 'XamlX.XamlParseException', Message: 'Boom', LineNumber: new Int32(3), LinePosition: new Int32(9) } });
+    const two = encodeMessage('updateXamlResult', {
+      Error: 'Boom',
+      Exception: { ExceptionType: 'XamlX.XamlParseException', Message: 'Boom', LineNumber: new Int32(3), LinePosition: new Int32(9) },
+    });
     const stream = Buffer.concat([one, two]);
     const reader = new MessageReader();
     const messages = [];
     for (let i = 0; i < stream.length; i += 7) {
       messages.push(...reader.push(stream.subarray(i, i + 7)));
     }
-    assert.deepEqual(messages.map((m) => m.name), ['updateXaml', 'updateXamlResult']);
+    assert.deepEqual(
+      messages.map((m) => m.name),
+      ['updateXaml', 'updateXamlResult'],
+    );
     assert.equal(messages[0].body.Xaml, '<Window/>');
-    assert.deepEqual(readXamlResult(messages[1].body), { error: 'Boom', exceptionType: 'XamlX.XamlParseException', message: 'Boom', line: 3, column: 9 });
+    assert.deepEqual(readXamlResult(messages[1].body), {
+      error: 'Boom',
+      exceptionType: 'XamlX.XamlParseException',
+      message: 'Boom',
+      line: 3,
+      column: 9,
+    });
   });
 
   it('reads frames', () => {
     const frame = readFrame({ SequenceId: 4, Format: 1, Width: 2, Height: 1, Stride: 8, DpiX: 192, Data: new Uint8Array(8) });
-    assert.deepEqual({ ...frame, data: frame.data.length }, { sequenceId: 4, format: 1, width: 2, height: 1, stride: 8, dpiX: 192, data: 8 });
+    assert.deepEqual(
+      { ...frame, data: frame.data.length },
+      { sequenceId: 4, format: 1, width: 2, height: 1, stride: 8, dpiX: 192, data: 8 },
+    );
   });
 });
 
@@ -63,9 +94,13 @@ describe('preview XAML transforms', () => {
 
   it('sets the theme on Window roots and wraps the content of other roots', () => {
     assert.match(transformForPreview(window, { theme: 'Dark' }), /Title="MvvmApp" RequestedThemeVariant="Dark">/);
-    assert.match(transformForPreview('<Window RequestedThemeVariant="Light"/>', { theme: 'Dark' }), /^<Window RequestedThemeVariant="Dark"\/>$/);
+    assert.match(
+      transformForPreview('<Window RequestedThemeVariant="Light"/>', { theme: 'Dark' }),
+      /^<Window RequestedThemeVariant="Dark"\/>$/,
+    );
 
-    const view = '<UserControl xmlns="https://github.com/avaloniaui">\n  <UserControl.Resources/>\n  <StackPanel><TextBlock Text="Hi"/></StackPanel>\n</UserControl>';
+    const view =
+      '<UserControl xmlns="https://github.com/avaloniaui">\n  <UserControl.Resources/>\n  <StackPanel><TextBlock Text="Hi"/></StackPanel>\n</UserControl>';
     assert.equal(
       transformForPreview(view, { theme: 'Dark' }),
       '<UserControl xmlns="https://github.com/avaloniaui">\n  <UserControl.Resources/>\n  <ThemeVariantScope RequestedThemeVariant="Dark"><Panel Background="{DynamicResource SystemRegionBrush}"><StackPanel><TextBlock Text="Hi"/></StackPanel></Panel></ThemeVariantScope>\n</UserControl>',
@@ -82,8 +117,12 @@ describe('preview XAML transforms', () => {
   });
 
   it('applies the theme inside Design.PreviewWith of styles', () => {
-    const styles = '<Styles xmlns="https://github.com/avaloniaui"><Design.PreviewWith><Border Padding="20"/></Design.PreviewWith><Style Selector="Button"/></Styles>';
-    assert.match(transformForPreview(styles, { theme: 'Dark' }), /<Design\.PreviewWith><ThemeVariantScope RequestedThemeVariant="Dark"><Panel [^>]+><Border Padding="20"\/><\/Panel><\/ThemeVariantScope><\/Design\.PreviewWith>/);
+    const styles =
+      '<Styles xmlns="https://github.com/avaloniaui"><Design.PreviewWith><Border Padding="20"/></Design.PreviewWith><Style Selector="Button"/></Styles>';
+    assert.match(
+      transformForPreview(styles, { theme: 'Dark' }),
+      /<Design\.PreviewWith><ThemeVariantScope RequestedThemeVariant="Dark"><Panel [^>]+><Border Padding="20"\/><\/Panel><\/ThemeVariantScope><\/Design\.PreviewWith>/,
+    );
   });
 
   it('leaves roots whose content is not a single control unwrapped', () => {
@@ -92,8 +131,13 @@ describe('preview XAML transforms', () => {
   });
 
   it('substitutes resource references with translations for the culture preview', () => {
-    const xaml = '<StackPanel><TextBlock Text="{x:Static lang:Strings.Greeting}"/><TextBlock Text="{DynamicResource Farewell}"/><Border Background="{DynamicResource Accent}"/><TextBlock Text="{x:Static lang:Strings.Brace}"/></StackPanel>';
-    const translations = new Map([['Greeting', 'Здравей & добре дошъл'], ['Farewell', 'Довиждане'], ['Brace', '{curly}']]);
+    const xaml =
+      '<StackPanel><TextBlock Text="{x:Static lang:Strings.Greeting}"/><TextBlock Text="{DynamicResource Farewell}"/><Border Background="{DynamicResource Accent}"/><TextBlock Text="{x:Static lang:Strings.Brace}"/></StackPanel>';
+    const translations = new Map([
+      ['Greeting', 'Здравей & добре дошъл'],
+      ['Farewell', 'Довиждане'],
+      ['Brace', '{curly}'],
+    ]);
     const result = transformForPreview(xaml, { translate: (key) => translations.get(key), className: 'Strings' });
     assert.equal(
       result,
@@ -103,7 +147,12 @@ describe('preview XAML transforms', () => {
 
   it('combines translation with theme moves without overlapping edits', () => {
     const view = '<UserControl Content="{x:Static lang:Strings.Hi}"/>';
-    const result = transformForPreview(view, { theme: 'Dark', size: { width: 300, height: 100 }, translate: () => 'Здрасти', className: 'Strings' });
+    const result = transformForPreview(view, {
+      theme: 'Dark',
+      size: { width: 300, height: 100 },
+      translate: () => 'Здрасти',
+      className: 'Strings',
+    });
     assert.match(result, /<ContentControl Content="Здрасти"\/>/);
     assert.match(result, /Design\.Width="300"/);
   });
@@ -121,19 +170,33 @@ describe('preview host selection', () => {
   });
   const shared = p('XApp');
   const desktop = p('XApp.Desktop', { isExecutable: true, projectReferences: ['..\\XApp\\XApp.csproj'] });
-  const browser = p('XApp.Browser', { isExecutable: true, targetFrameworks: ['net10.0-browser'], projectReferences: ['../XApp/XApp.csproj'] });
-  const android = p('XApp.Android', { isExecutable: true, targetFrameworks: ['net10.0-android'], projectReferences: ['../XApp/XApp.csproj'] });
+  const browser = p('XApp.Browser', {
+    isExecutable: true,
+    targetFrameworks: ['net10.0-browser'],
+    projectReferences: ['../XApp/XApp.csproj'],
+  });
+  const android = p('XApp.Android', {
+    isExecutable: true,
+    targetFrameworks: ['net10.0-android'],
+    projectReferences: ['../XApp/XApp.csproj'],
+  });
   const lib = p('Lib');
   const all = [shared, desktop, browser, android, lib];
 
   it('previews a shared library through the desktop head only', () => {
-    assert.deepEqual(previewHosts(shared, all).map((h) => h.name), ['XApp.Desktop']);
+    assert.deepEqual(
+      previewHosts(shared, all).map((h) => h.name),
+      ['XApp.Desktop'],
+    );
     assert.deepEqual(previewHosts(lib, all), []);
   });
 
   it('prefers the project itself when it is a desktop app', () => {
     const app = p('Solo', { isExecutable: true });
-    assert.deepEqual(previewHosts(app, [app]).map((h) => h.name), ['Solo']);
+    assert.deepEqual(
+      previewHosts(app, [app]).map((h) => h.name),
+      ['Solo'],
+    );
   });
 
   it('follows transitive references and picks desktop frameworks', () => {
@@ -165,7 +228,13 @@ describe('build error parsing (real dotnet build output)', () => {
 
   it('keeps tool-level errors without a file', () => {
     const [error] = parseBuildErrors('MSBUILD : error MSB1009: Project file does not exist.');
-    assert.deepEqual(error, { file: undefined, line: undefined, column: undefined, code: 'MSB1009', message: 'Project file does not exist.' });
+    assert.deepEqual(error, {
+      file: undefined,
+      line: undefined,
+      column: undefined,
+      code: 'MSB1009',
+      message: 'Project file does not exist.',
+    });
   });
 });
 

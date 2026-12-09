@@ -42,3 +42,55 @@ export type SettingsToHost =
   | { readonly type: 'reset'; readonly key: string }
   | { readonly type: 'scope'; readonly scope: 'user' | 'workspace' }
   | { readonly type: 'openJson' };
+
+export interface ManifestPropertyMeta {
+  readonly type?: string | readonly string[];
+  readonly enum?: readonly string[];
+  readonly enumDescriptions?: readonly string[];
+  readonly description?: string;
+  readonly markdownDescription?: string;
+  readonly default?: unknown;
+  readonly scope?: string;
+  readonly minimum?: number;
+  readonly maximum?: number;
+}
+
+/** Validates an incoming webview setting value against its manifest schema. */
+export function validateSettingValue(
+  meta: ManifestPropertyMeta,
+  value: unknown,
+): { ok: true; value: unknown } | { ok: false; reason: string } {
+  if (meta.enum) {
+    if (typeof value !== 'string' || !meta.enum.includes(value)) {
+      return { ok: false, reason: 'value is not in allowed enum options' };
+    }
+    return { ok: true, value };
+  }
+  const type = Array.isArray(meta.type) ? meta.type[0] : meta.type;
+  switch (type) {
+    case 'boolean':
+      return typeof value === 'boolean' ? { ok: true, value } : { ok: false, reason: 'expected boolean' };
+    case 'number':
+    case 'integer': {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return { ok: false, reason: 'expected finite number' };
+      }
+      const normalized = type === 'integer' ? Math.trunc(value) : value;
+      if (meta.minimum !== undefined && normalized < meta.minimum) {
+        return { ok: false, reason: `must be >= ${meta.minimum}` };
+      }
+      if (meta.maximum !== undefined && normalized > meta.maximum) {
+        return { ok: false, reason: `must be <= ${meta.maximum}` };
+      }
+      return { ok: true, value: normalized };
+    }
+    case 'array':
+      if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
+        return { ok: false, reason: 'expected array of strings' };
+      }
+      return { ok: true, value };
+    case 'string':
+    default:
+      return typeof value === 'string' ? { ok: true, value } : { ok: false, reason: 'expected string' };
+  }
+}

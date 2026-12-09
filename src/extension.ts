@@ -136,11 +136,16 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
     return i18n.extractStrings(uri);
   });
   register(Commands.i18nAddLanguage, (arg?: CommandArgument) => i18n.addLanguage(arg));
-  register(Commands.i18nExtractStringAtCursor, (uri?: vscode.Uri, offset?: number) => i18n.extractAtCursor(uri instanceof vscode.Uri ? uri : undefined, offset));
+  register(Commands.i18nExtractStringAtCursor, (uri?: vscode.Uri, offset?: number) =>
+    i18n.extractAtCursor(uri instanceof vscode.Uri ? uri : undefined, offset),
+  );
   register(Commands.i18nConfigureTranslation, () => i18n.configureTranslation());
   context.subscriptions.push(
     vscode.languages.registerCodeActionsProvider(
-      [{ language: AXAML_LANGUAGE_ID, scheme: 'file' }, { language: 'csharp', scheme: 'file' }],
+      [
+        { language: AXAML_LANGUAGE_ID, scheme: 'file' },
+        { language: 'csharp', scheme: 'file' },
+      ],
       new ExtractStringCodeActionProvider(),
       ExtractStringCodeActionProvider.metadata,
     ),
@@ -194,7 +199,11 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
   const csharp: vscode.DocumentSelector = [{ language: 'csharp', scheme: 'file' }];
   context.subscriptions.push(
     inlayHints,
-    vscode.languages.registerCompletionItemProvider(axaml, new AxamlCompletionProvider(analyzer), ...AxamlCompletionProvider.triggerCharacters),
+    vscode.languages.registerCompletionItemProvider(
+      axaml,
+      new AxamlCompletionProvider(analyzer),
+      ...AxamlCompletionProvider.triggerCharacters,
+    ),
     vscode.languages.registerHoverProvider(axaml, navigation),
     vscode.languages.registerDefinitionProvider([...axaml, ...csharp], navigation),
     vscode.languages.registerColorProvider(axaml, new AxamlColorProvider(analyzer)),
@@ -244,7 +253,12 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
     localizationTree.refresh();
   });
   register(Commands.openSettings, (tab?: unknown) =>
-    SettingsPanel.show(context.extensionUri, context.extension.packageJSON as Record<string, unknown>, logger, typeof tab === 'string' ? (tab as SettingsTabId) : undefined),
+    SettingsPanel.show(
+      context.extensionUri,
+      context.extension.packageJSON as Record<string, unknown>,
+      logger,
+      typeof tab === 'string' ? (tab as SettingsTabId) : undefined,
+    ),
   );
   register(Commands.previewSelectCulture, () => statusBar.selectCulture());
 

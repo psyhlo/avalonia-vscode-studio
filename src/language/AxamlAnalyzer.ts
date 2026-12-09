@@ -155,7 +155,11 @@ export class AxamlAnalyzer implements vscode.Disposable {
   }
 
   /** Walks a binding path (`User.Address.City`) through project classes; returns the class owning the last segment. */
-  async resolvePath(start: IndexedClass, segments: readonly string[], project: AvaloniaProject): Promise<{ owner: IndexedClass; member?: MemberInfo } | undefined> {
+  async resolvePath(
+    start: IndexedClass,
+    segments: readonly string[],
+    project: AvaloniaProject,
+  ): Promise<{ owner: IndexedClass; member?: MemberInfo } | undefined> {
     let owner: IndexedClass | undefined = start;
     let member: MemberInfo | undefined;
     for (let i = 0; i < segments.length; i++) {

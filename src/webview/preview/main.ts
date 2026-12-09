@@ -1,6 +1,16 @@
 // Live AXAML preview webview: draws designer frames on a canvas and forwards input.
 
-import { DEVICE_PRESETS, type HostToPreview, type PreviewModifier, type PreviewProblem, type PreviewSettings, type PreviewStatus, type PreviewToHost, type ThemeFamily, type WireframeItem } from '../../preview/previewProtocol';
+import {
+  DEVICE_PRESETS,
+  type HostToPreview,
+  type PreviewModifier,
+  type PreviewProblem,
+  type PreviewSettings,
+  type PreviewStatus,
+  type PreviewToHost,
+  type ThemeFamily,
+  type WireframeItem,
+} from '../../preview/previewProtocol';
 import { clear, h, icon, iconButton } from '../dom';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
@@ -89,7 +99,13 @@ function updateSettings(change: Partial<PreviewSettings>): void {
 
 // ----- Toolbar -------------------------------------------------------------------------------------
 
-function select(label: string, iconName: string, value: string, options: { value: string; label: string }[], onchange: (value: string) => void): HTMLElement {
+function select(
+  label: string,
+  iconName: string,
+  value: string,
+  options: { value: string; label: string }[],
+  onchange: (value: string) => void,
+): HTMLElement {
   return h(
     'label',
     { class: 'select', title: label },
@@ -115,7 +131,10 @@ function familySelect(): HTMLElement {
     icon('symbol-color'),
     h(
       'select',
-      { 'aria-label': 'Theme family', onchange: (event: Event) => updateSettings({ themeFamily: (event.target as HTMLSelectElement).value as ThemeFamily }) },
+      {
+        'aria-label': 'Theme family',
+        onchange: (event: Event) => updateSettings({ themeFamily: (event.target as HTMLSelectElement).value as ThemeFamily }),
+      },
       options.map((o) => h('option', { value: o.value, selected: o.value === family, disabled: o.disabled }, o.label)),
     ),
   );
@@ -136,7 +155,14 @@ function renderWireframes(): HTMLElement | null {
         h(
           'li',
           null,
-          h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), send({ type: 'openLocation', file: item.file, line: item.line ?? 1 })) }, `${item.name}${item.line ? ` (line ${item.line})` : ''}`),
+          h(
+            'a',
+            {
+              href: '#',
+              onclick: (e: Event) => (e.preventDefault(), send({ type: 'openLocation', file: item.file, line: item.line ?? 1 })),
+            },
+            `${item.name}${item.line ? ` (line ${item.line})` : ''}`,
+          ),
           h('div', { class: 'muted' }, item.reason),
         ),
       ),
@@ -161,20 +187,36 @@ function renderToolbar(): void {
       icon(iconName),
     );
   const devices = [
-    { value: 'design', label: frameSize && settings.device === 'design' ? `Design size (${Math.round(frameSize.width)} × ${Math.round(frameSize.height)})` : 'Design size' },
+    {
+      value: 'design',
+      label:
+        frameSize && settings.device === 'design'
+          ? `Design size (${Math.round(frameSize.width)} × ${Math.round(frameSize.height)})`
+          : 'Design size',
+    },
     ...DEVICE_PRESETS.map((d) => ({ value: d.id, label: d.label })),
     { value: 'custom', label: settings.customSize ? `Custom ${settings.customSize.width} × ${settings.customSize.height}…` : 'Custom…' },
   ];
 
   appendAll(
     toolbar,
-    h('div', { class: 'file', title: fileLabel }, icon('file-code'), h('span', null, fileLabel.split('/').pop() ?? ''), hostLabel ? h('span', { class: 'muted' }, ` · via ${hostLabel}`) : null),
+    h(
+      'div',
+      { class: 'file', title: fileLabel },
+      icon('file-code'),
+      h('span', null, fileLabel.split('/').pop() ?? ''),
+      hostLabel ? h('span', { class: 'muted' }, ` · via ${hostLabel}`) : null,
+    ),
     h('span', { class: 'spacer' }),
     h(
       'div',
       { class: 'group' },
       iconButton('zoom-out', 'Zoom out (Ctrl+-)', () => stepZoom(-1)),
-      h('button', { id: 'zoom-label', class: 'zoom-label', title: 'Reset to 100% (Ctrl+0)', onclick: () => setZoom(1) }, `${Math.round(effectiveZoom() * 100)}%`),
+      h(
+        'button',
+        { id: 'zoom-label', class: 'zoom-label', title: 'Reset to 100% (Ctrl+0)', onclick: () => setZoom(1) },
+        `${Math.round(effectiveZoom() * 100)}%`,
+      ),
       iconButton('zoom-in', 'Zoom in (Ctrl+=)', () => stepZoom(1)),
       iconButton('screen-full', 'Fit to window', () => setZoom('fit'), zoom === 'fit' ? 'active' : ''),
     ),
@@ -186,7 +228,12 @@ function renderToolbar(): void {
       themeButton('Dark', 'lightbulb-autofix', 'Dark theme'),
     ),
     familySelect(),
-    iconButton('inspect', settings.inspector ? 'Hide custom control inspector' : 'Show custom control inspector (outlines, names, property values)', () => updateSettings({ inspector: !settings.inspector }), settings.inspector ? 'active' : ''),
+    iconButton(
+      'inspect',
+      settings.inspector ? 'Hide custom control inspector' : 'Show custom control inspector (outlines, names, property values)',
+      () => updateSettings({ inspector: !settings.inspector }),
+      settings.inspector ? 'active' : '',
+    ),
     cultures.length > 1 ? select('Preview language', 'globe', settings.culture, cultures, (culture) => updateSettings({ culture })) : null,
     select('Device / resolution', 'device-desktop', settings.device, devices, (device) => {
       if (device === 'custom') {
@@ -243,20 +290,47 @@ function renderProblem(): void {
   overlay.classList.add(banner ? 'banner' : 'card');
   const location =
     problem.line !== undefined
-      ? h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), send({ type: 'openLocation', line: problem!.line!, column: problem!.column })) }, `Line ${problem.line}${problem.column ? `, column ${problem.column}` : ''}`)
+      ? h(
+          'a',
+          {
+            href: '#',
+            onclick: (e: Event) => (e.preventDefault(), send({ type: 'openLocation', line: problem!.line!, column: problem!.column })),
+          },
+          `Line ${problem.line}${problem.column ? `, column ${problem.column}` : ''}`,
+        )
       : null;
   const actions = h(
     'div',
     { class: 'actions' },
-    problem.action === 'rebuild' ? h('button', { class: 'button primary', onclick: () => send({ type: 'rebuild' }) }, icon('debug-restart'), ' Rebuild') : null,
-    problem.action === 'trust' ? h('button', { class: 'button primary', onclick: () => send({ type: 'action', action: 'trust' }) }, icon('shield'), ' Manage Workspace Trust') : null,
+    problem.action === 'rebuild'
+      ? h('button', { class: 'button primary', onclick: () => send({ type: 'rebuild' }) }, icon('debug-restart'), ' Rebuild')
+      : null,
+    problem.action === 'trust'
+      ? h(
+          'button',
+          { class: 'button primary', onclick: () => send({ type: 'action', action: 'trust' }) },
+          icon('shield'),
+          ' Manage Workspace Trust',
+        )
+      : null,
     h('button', { class: 'button secondary', onclick: () => send({ type: 'action', action: 'log' }) }, icon('output'), ' Show log'),
   );
   overlay.append(
     h(
       'div',
       { class: `problem ${problem.kind}`, role: 'alert' },
-      h('div', { class: 'title' }, icon(banner ? 'warning' : 'error'), h('span', null, problem.title), location ? h('span', { class: 'muted' }, ' · ') : null, location, banner ? h('span', { class: 'spacer' }) : null, banner ? h('button', { class: 'icon-button', title: 'Dismiss', onclick: () => ((problem = undefined), renderProblem()) }, icon('close')) : null),
+      h(
+        'div',
+        { class: 'title' },
+        icon(banner ? 'warning' : 'error'),
+        h('span', null, problem.title),
+        location ? h('span', { class: 'muted' }, ' · ') : null,
+        location,
+        banner ? h('span', { class: 'spacer' }) : null,
+        banner
+          ? h('button', { class: 'icon-button', title: 'Dismiss', onclick: () => ((problem = undefined), renderProblem()) }, icon('close'))
+          : null,
+      ),
       h('div', { class: 'message' }, problem.message),
       problem.items && problem.items.length > 0
         ? h(
@@ -267,13 +341,25 @@ function renderProblem(): void {
                 'li',
                 null,
                 item.file
-                  ? h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), send({ type: 'openLocation', file: item.file, line: item.line ?? 1, column: item.column })) }, item.label)
+                  ? h(
+                      'a',
+                      {
+                        href: '#',
+                        onclick: (e: Event) => (
+                          e.preventDefault(),
+                          send({ type: 'openLocation', file: item.file, line: item.line ?? 1, column: item.column })
+                        ),
+                      },
+                      item.label,
+                    )
                   : item.label,
               ),
             ),
           )
         : null,
-      problem.details && problem.kind !== 'xaml' ? h('details', null, h('summary', null, 'Details'), h('pre', null, problem.details)) : null,
+      problem.details && problem.kind !== 'xaml'
+        ? h('details', null, h('summary', null, 'Details'), h('pre', null, problem.details))
+        : null,
       banner ? null : actions,
     ),
   );
@@ -292,7 +378,14 @@ function drawFrame(message: Extract<HostToPreview, { type: 'frame' }>): void {
 
 function paintFrame(message: Extract<HostToPreview, { type: 'frame' }>): void {
   const { width, height, stride, scale } = message;
-  if (!Number.isInteger(width) || !Number.isInteger(height) || !Number.isInteger(stride) || width <= 0 || height <= 0 || stride < width * 4) {
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    !Number.isInteger(stride) ||
+    width <= 0 ||
+    height <= 0 ||
+    stride < width * 4
+  ) {
     return;
   }
   const data = message.data instanceof Uint8Array ? message.data : new Uint8Array(message.data as ArrayLike<number>);

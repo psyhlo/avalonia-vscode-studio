@@ -139,7 +139,9 @@ export class ProjectWizard {
       if (!(error instanceof ProcessCancelledError)) {
         this.logger.error('Template installation failed', error);
         this.logger.show();
-        void vscode.window.showErrorMessage(`Failed to install Avalonia.Templates: ${error instanceof Error ? error.message : String(error)}`);
+        void vscode.window.showErrorMessage(
+          `Failed to install Avalonia.Templates: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
       return false;
     }

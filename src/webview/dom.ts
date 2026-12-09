@@ -6,7 +6,11 @@ type Props = Record<string, unknown> & { class?: string; style?: string; dataset
 const BLOCKED_PROPS = new Set(['innerHTML', 'outerHTML', 'srcdoc']);
 
 /** Creates an element: `h('button', { class: 'primary', onclick }, 'Save')`. */
-export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props | null = null, ...children: (Child | Child[])[]): HTMLElementTagNameMap[K] {
+export function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Props | null = null,
+  ...children: (Child | Child[])[]
+): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   for (const [name, value] of Object.entries(props ?? {})) {
     if (value === undefined || value === null || value === false || BLOCKED_PROPS.has(name)) {
@@ -41,7 +45,11 @@ export function iconButton(name: string, title: string, onclick: (event: MouseEv
   return h('button', { class: `icon-button ${extraClass}`, title, 'aria-label': title, onclick }, icon(name));
 }
 
-export function button(label: string, onclick: (event: MouseEvent) => void, options: { icon?: string; primary?: boolean; title?: string; disabled?: boolean } = {}): HTMLButtonElement {
+export function button(
+  label: string,
+  onclick: (event: MouseEvent) => void,
+  options: { icon?: string; primary?: boolean; title?: string; disabled?: boolean } = {},
+): HTMLButtonElement {
   return h(
     'button',
     { class: `button ${options.primary ? 'primary' : 'secondary'}`, onclick, title: options.title, disabled: options.disabled },

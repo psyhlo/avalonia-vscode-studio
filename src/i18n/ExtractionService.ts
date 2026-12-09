@@ -17,7 +17,8 @@ import { isMarkupPath, MARKUP_AND_CSHARP_GLOB } from '../constants';
 
 const EXCLUDE = '**/{bin,obj,node_modules,.git,.vs}/**';
 
-type Candidate = { readonly language: 'axaml'; readonly candidate: AxamlCandidate } | { readonly language: 'csharp'; readonly candidate: CSharpCandidate };
+type Candidate =
+  { readonly language: 'axaml'; readonly candidate: AxamlCandidate } | { readonly language: 'csharp'; readonly candidate: CSharpCandidate };
 
 export interface ExtractionItem extends ExtractionRow {
   readonly fileUri: vscode.Uri;
@@ -73,7 +74,10 @@ export class ExtractionService {
     // String properties of custom controls hold UI text too (`<local:Badge Text="New">`, `badge.Caption = "…"`).
     const controls = this.registry ? await this.registry.controls() : [];
     const stringProps = new Map(
-      controls.map((c) => [c.fullName, c.properties.filter((p) => p.kind !== 'attached' && /^string\??$/.test(p.type ?? '')).map((p) => p.name)]),
+      controls.map((c) => [
+        c.fullName,
+        c.properties.filter((p) => p.kind !== 'attached' && /^string\??$/.test(p.type ?? '')).map((p) => p.name),
+      ]),
     );
     const uiProperties = [...new Set([...stringProps.values()].flat())];
     const pattern = config.i18nKeyPattern(set.project.uri);
@@ -104,8 +108,18 @@ export class ExtractionService {
         const c = source.candidate;
         const keyContext =
           source.language === 'axaml'
-            ? { view, element: source.candidate.elementName ?? source.candidate.element, property: source.candidate.property, text: c.value }
-            : { view: source.candidate.className ?? view, element: source.candidate.target, property: source.candidate.member, text: c.value };
+            ? {
+                view,
+                element: source.candidate.elementName ?? source.candidate.element,
+                property: source.candidate.property,
+                text: c.value,
+              }
+            : {
+                view: source.candidate.className ?? view,
+                element: source.candidate.target,
+                property: source.candidate.member,
+                text: c.value,
+              };
         const { key, reused } = allocateKey(generateKey(keyContext, pattern), c.value, taken);
         const supported = source.language === 'axaml' || isExtractable(source.candidate, set.format);
         items.push({
@@ -139,9 +153,7 @@ export class ExtractionService {
    * rewrites the sources in one undoable workspace edit and saves them.
    */
   async apply(set: LocalizationSet, items: readonly ExtractionItem[], keys: ReadonlyMap<string, string>): Promise<ExtractionResult> {
-    const chosen = items
-      .filter((item) => keys.has(item.id) && item.supported)
-      .map((item) => ({ ...item, key: keys.get(item.id)!.trim() }));
+    const chosen = items.filter((item) => keys.has(item.id) && item.supported).map((item) => ({ ...item, key: keys.get(item.id)!.trim() }));
     for (const item of chosen) {
       if (!isValidKey(item.key)) {
         throw new Error(`'${item.key}' is not a valid resource key (letters, digits and underscores; not starting with a digit).`);
@@ -184,8 +196,20 @@ export class ExtractionService {
       }
       const rewritten =
         list[0].language === 'axaml'
-          ? rewriteAxaml(text, list.filter((i) => i.source.language === 'axaml').map((i) => ({ candidate: i.source.candidate as AxamlCandidate, key: i.key })), ready.target)
-          : rewriteCSharp(text, list.filter((i) => i.source.language === 'csharp').map((i) => ({ candidate: i.source.candidate as CSharpCandidate, key: i.key })), ready.target);
+          ? rewriteAxaml(
+              text,
+              list
+                .filter((i) => i.source.language === 'axaml')
+                .map((i) => ({ candidate: i.source.candidate as AxamlCandidate, key: i.key })),
+              ready.target,
+            )
+          : rewriteCSharp(
+              text,
+              list
+                .filter((i) => i.source.language === 'csharp')
+                .map((i) => ({ candidate: i.source.candidate as CSharpCandidate, key: i.key })),
+              ready.target,
+            );
       edit.replace(uri, new vscode.Range(document.positionAt(0), document.positionAt(text.length)), rewritten);
       touched.push(uri);
       list.forEach((item) => appliedKeys.add(item.key));

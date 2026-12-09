@@ -22,9 +22,12 @@ describe('App.axaml registration', () => {
     assert.ok(result?.changed);
     assert.ok(
       result.text.includes(
-        ['    <Application.Styles>', '        <FluentTheme />', `        <StyleInclude Source="${SOURCE}" />`, '    </Application.Styles>'].join(
-          eolOf(app),
-        ),
+        [
+          '    <Application.Styles>',
+          '        <FluentTheme />',
+          `        <StyleInclude Source="${SOURCE}" />`,
+          '    </Application.Styles>',
+        ].join(eolOf(app)),
       ),
       result.text,
     );
@@ -67,7 +70,11 @@ describe('App.axaml registration', () => {
       '</Application>',
     ].join('\n');
     const result = addResourceInclude(app, 'avares://A/Two.axaml');
-    assert.ok(result?.text.includes('        <ResourceInclude Source="avares://A/One.axaml" />\n        <ResourceInclude Source="avares://A/Two.axaml" />\n      </ResourceDictionary.MergedDictionaries>'));
+    assert.ok(
+      result?.text.includes(
+        '        <ResourceInclude Source="avares://A/One.axaml" />\n        <ResourceInclude Source="avares://A/Two.axaml" />\n      </ResourceDictionary.MergedDictionaries>',
+      ),
+    );
   });
 
   it('adds MergedDictionaries to an explicit ResourceDictionary', () => {

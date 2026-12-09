@@ -28,7 +28,14 @@ export type MarkupContext =
   | { readonly kind: 'argumentName'; readonly extension: string; readonly partial: string };
 
 export type AxamlContext =
-  | { readonly kind: 'elementName'; readonly partial: string; readonly prefix?: string; readonly replaceStart: number; readonly parent?: ElementInfo; readonly ancestors: readonly ElementInfo[] }
+  | {
+      readonly kind: 'elementName';
+      readonly partial: string;
+      readonly prefix?: string;
+      readonly replaceStart: number;
+      readonly parent?: ElementInfo;
+      readonly ancestors: readonly ElementInfo[];
+    }
   | { readonly kind: 'closingTag'; readonly expected?: string; readonly replaceStart: number }
   | {
       readonly kind: 'attributeName';
@@ -109,7 +116,9 @@ export function markupContext(valueBefore: string): MarkupContext | undefined {
         : { kind: 'namedArgument', extension: bare, argument: named[1], partial: named[2] };
     }
     // First positional argument is the path; later ones start a named argument.
-    return lastComma < 0 ? { kind: 'bindingPath', extension: bare, path: current } : { kind: 'argumentName', extension: bare, partial: current };
+    return lastComma < 0
+      ? { kind: 'bindingPath', extension: bare, path: current }
+      : { kind: 'argumentName', extension: bare, partial: current };
   }
   if (named) {
     return { kind: 'namedArgument', extension: bare, argument: named[1], partial: named[2] };
@@ -222,7 +231,11 @@ export function axamlContextAt(text: string, offset: number): AxamlContext {
 }
 
 /** Selector completion context: what kind of token is being typed in a `Style Selector`. */
-export function selectorContext(valueBefore: string): { kind: 'type' | 'pseudo' | 'class' | 'name' | 'template'; partial: string; typeName?: string } {
+export function selectorContext(valueBefore: string): {
+  kind: 'type' | 'pseudo' | 'class' | 'name' | 'template';
+  partial: string;
+  typeName?: string;
+} {
   const segment = valueBefore.split(/[\s>,]|\/template\//).pop() ?? '';
   const pseudo = /^([\w|]+)?(?:[.#][\w-]+)*:([\w-]*)$/.exec(segment);
   if (pseudo) {

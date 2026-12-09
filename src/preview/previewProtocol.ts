@@ -102,5 +102,41 @@ export type PreviewToHost =
       readonly buttons: number;
       readonly modifiers: readonly PreviewModifier[];
     }
-  | { readonly type: 'wheel'; readonly x: number; readonly y: number; readonly deltaX: number; readonly deltaY: number; readonly modifiers: readonly PreviewModifier[] }
+  | {
+      readonly type: 'wheel';
+      readonly x: number;
+      readonly y: number;
+      readonly deltaX: number;
+      readonly deltaY: number;
+      readonly modifiers: readonly PreviewModifier[];
+    }
   | { readonly type: 'text'; readonly text: string };
+
+/** Validates and clamps preview settings received from the webview against a safe fallback. */
+export function sanitizePreviewSettings(incoming: PreviewSettings, fallback: PreviewSettings): PreviewSettings {
+  const theme: PreviewTheme =
+    incoming.theme === 'Light' || incoming.theme === 'Dark' || incoming.theme === 'Default' ? incoming.theme : fallback.theme;
+  const themeFamily: ThemeFamily =
+    incoming.themeFamily === 'Fluent' || incoming.themeFamily === 'Simple' || incoming.themeFamily === 'HighContrast'
+      ? incoming.themeFamily
+      : (fallback.themeFamily ?? 'Fluent');
+  const customSize =
+    incoming.customSize &&
+    Number.isFinite(incoming.customSize.width) &&
+    Number.isFinite(incoming.customSize.height) &&
+    incoming.customSize.width > 0 &&
+    incoming.customSize.height > 0
+      ? {
+          width: Math.max(50, Math.min(10_000, Math.round(incoming.customSize.width))),
+          height: Math.max(50, Math.min(10_000, Math.round(incoming.customSize.height))),
+        }
+      : fallback.customSize;
+  return {
+    theme,
+    themeFamily,
+    inspector: Boolean(incoming.inspector),
+    culture: typeof incoming.culture === 'string' ? incoming.culture : fallback.culture,
+    device: typeof incoming.device === 'string' ? incoming.device : fallback.device,
+    customSize,
+  };
+}

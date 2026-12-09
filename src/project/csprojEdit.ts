@@ -42,7 +42,11 @@ export function makeDebugOnlyReference(csproj: string, packageId: string): strin
  * Designer.cs in sync too. `resxInclude` is project-relative with backslashes (`Lang\Strings.resx`).
  * Returns the text unchanged when the items already exist, or `undefined` without `</Project>`.
  */
-export function ensureResxDesignerItems(csproj: string, resxInclude: string, accessModifier: 'public' | 'internal' = 'public'): string | undefined {
+export function ensureResxDesignerItems(
+  csproj: string,
+  resxInclude: string,
+  accessModifier: 'public' | 'internal' = 'public',
+): string | undefined {
   const masked = maskComments(csproj);
   const normalized = resxInclude.replace(/\//g, '\\');
   const lower = masked.toLowerCase().replace(/\s*=\s*/g, '=');

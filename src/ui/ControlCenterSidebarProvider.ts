@@ -156,10 +156,16 @@ export class ControlCenterSidebarProvider implements vscode.WebviewViewProvider,
       const settings = this.preview.currentSettings;
       const state: HomeState = {
         hasProject: projects.length > 0,
-        startup: startup ? { name: startup.name, framework, avaloniaVersion: startup.avaloniaVersion, platform: platformOf(framework ?? '') } : undefined,
+        startup: startup
+          ? { name: startup.name, framework, avaloniaVersion: startup.avaloniaVersion, platform: platformOf(framework ?? '') }
+          : undefined,
         localization,
         trusted: vscode.workspace.isTrusted,
-        projects: this.startup.executableProjects.map((p) => ({ id: p.uri.toString(), name: p.name, platform: platformOf(p.targetFrameworks[0] ?? '') })),
+        projects: this.startup.executableProjects.map((p) => ({
+          id: p.uri.toString(),
+          name: p.name,
+          platform: platformOf(p.targetFrameworks[0] ?? ''),
+        })),
         startupId: startup?.uri.toString(),
         host: this.preview.status,
         preview: {

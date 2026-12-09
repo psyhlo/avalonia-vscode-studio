@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { scanAxaml } from '../src/i18n/axamlExtractor';
 import { scanCSharp } from '../src/i18n/csharpExtractor';
-import { applySandbox, controlsMentioned, elementFullName, isolatedControlXaml, usedTypes, wireframeXaml } from '../src/preview/DesignTimeSandbox';
+import {
+  applySandbox,
+  controlsMentioned,
+  elementFullName,
+  isolatedControlXaml,
+  usedTypes,
+  wireframeXaml,
+} from '../src/preview/DesignTimeSandbox';
 import { tokenizeXml, type XmlStartTag } from '../src/xaml/xmlTokenizer';
 
 const view = [
@@ -68,8 +75,13 @@ describe('design-time sandbox', () => {
     );
     assert.ok(!result.includes('Styles.Resources'));
     // xmlns may only be declared on the root: a document without the XAML namespace gets it there.
-    const bare = applySandbox('<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="urn:other"><Grid /></UserControl>', { highContrast: true });
-    assert.match(bare, /^<UserControl xmlns="https:\/\/github\.com\/avaloniaui" xmlns:x="urn:other" xmlns:x_="http:\/\/schemas\.microsoft\.com\/winfx\/2006\/xaml"><UserControl\.Styles>/);
+    const bare = applySandbox('<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="urn:other"><Grid /></UserControl>', {
+      highContrast: true,
+    });
+    assert.match(
+      bare,
+      /^<UserControl xmlns="https:\/\/github\.com\/avaloniaui" xmlns:x="urn:other" xmlns:x_="http:\/\/schemas\.microsoft\.com\/winfx\/2006\/xaml"><UserControl\.Styles>/,
+    );
     assert.match(bare, /<ColorPaletteResources x_:Key="Light"/);
     assert.equal(bare.match(/xmlns/g)?.length, 3);
   });
@@ -94,7 +106,10 @@ describe('design-time sandbox', () => {
 
   it('outlines custom controls with the inspector, moving layout attributes to the wrapper', () => {
     const result = applySandbox(view, { inspect: new Set(['App.Controls.Badge']) });
-    assert.match(result, /<Panel HorizontalAlignment="Left" ToolTip\.Tip="&lt;local:Badge&gt;&#10;Text=New&#10;HorizontalAlignment=Left"><local:Badge Text="New" \/><Rectangle IsHitTestVisible="False"/);
+    assert.match(
+      result,
+      /<Panel HorizontalAlignment="Left" ToolTip\.Tip="&lt;local:Badge&gt;&#10;Text=New&#10;HorizontalAlignment=Left"><local:Badge Text="New" \/><Rectangle IsHitTestVisible="False"/,
+    );
     assert.match(result, /<TextBlock Text="Badge" FontSize="9" Foreground="White" \/><\/Border><\/Panel>/);
   });
 
@@ -107,15 +122,20 @@ describe('design-time sandbox', () => {
   });
 
   it('finds the custom controls named in a designer error', () => {
-    const error = 'System.AggregateException: (Unable to find public constructor for type MvvmApp:MvvmApp.Controls.ServiceCard() Line 8, position 10.)';
-    assert.deepEqual(controlsMentioned(error, ['MvvmApp.Controls.ServiceCard', 'MvvmApp.Controls.Badge']), ['MvvmApp.Controls.ServiceCard']);
+    const error =
+      'System.AggregateException: (Unable to find public constructor for type MvvmApp:MvvmApp.Controls.ServiceCard() Line 8, position 10.)';
+    assert.deepEqual(controlsMentioned(error, ['MvvmApp.Controls.ServiceCard', 'MvvmApp.Controls.Badge']), [
+      'MvvmApp.Controls.ServiceCard',
+    ]);
     assert.deepEqual(controlsMentioned('Unable to resolve type BadgeExtra', ['App.Badge']), []);
   });
 });
 
 describe('i18n with custom controls and exclusion rules', () => {
   it('extracts string properties of custom controls in AXAML', () => {
-    const found = scanAxaml(view, undefined, (element) => (element === 'local:Badge' ? ['Text'] : undefined)).map((c) => `${c.element}.${c.property}=${c.value}`);
+    const found = scanAxaml(view, undefined, (element) => (element === 'local:Badge' ? ['Text'] : undefined)).map(
+      (c) => `${c.element}.${c.property}=${c.value}`,
+    );
     assert.deepEqual(found, ['Badge.Text=New', 'TextBlock.Text=nested']);
   });
 
@@ -138,7 +158,9 @@ describe('i18n with custom controls and exclusion rules', () => {
     }`;
     const without = scanCSharp(source).candidates.map((c) => c.value);
     assert.ok(without.includes('Name is required') && without.includes('User changed their name'));
-    const found = scanCSharp(source, { ignoredTypes: ['Telemetry', 'AuditEntry'], ignoredAttributes: ['Required'] }).candidates.map((c) => c.value);
+    const found = scanCSharp(source, { ignoredTypes: ['Telemetry', 'AuditEntry'], ignoredAttributes: ['Required'] }).candidates.map(
+      (c) => c.value,
+    );
     assert.deepEqual(found, ['Profile']);
   });
 });

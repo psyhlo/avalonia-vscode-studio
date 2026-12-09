@@ -21,7 +21,12 @@ try {
   await runTests({
     extensionDevelopmentPath: root,
     extensionTestsPath: join(root, 'out', 'integration', `${suite}.js`),
-    launchArgs: [workspace, '--disable-extensions', '--disable-workspace-trust', ...(process.env.AVALONIA_IT_TRACE ? ['--log', 'avalonia-studio.avalonia-studio:trace'] : [])],
+    launchArgs: [
+      workspace,
+      '--disable-extensions',
+      '--disable-workspace-trust',
+      ...(process.env.AVALONIA_IT_TRACE ? ['--log', 'avalonia-studio.avalonia-studio:trace'] : []),
+    ],
   });
 } catch (error) {
   console.error('Integration tests failed:', error instanceof Error ? error.message : error);

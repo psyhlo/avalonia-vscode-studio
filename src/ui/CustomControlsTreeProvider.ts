@@ -77,7 +77,9 @@ export class CustomControlsTreeProvider implements vscode.TreeDataProvider<Contr
         byNamespace.set(control.namespace, group);
       }
       return [...byNamespace].map(([namespace, group]) => {
-        const node = new ControlNode(namespace || '(global namespace)', vscode.TreeItemCollapsibleState.Expanded, () => group.map((c) => this.controlNode(c)));
+        const node = new ControlNode(namespace || '(global namespace)', vscode.TreeItemCollapsibleState.Expanded, () =>
+          group.map((c) => this.controlNode(c)),
+        );
         node.iconPath = new vscode.ThemeIcon('symbol-namespace');
         node.description = `${group.length}`;
         node.id = `ns:${list[0].project.uri.toString()}:${namespace}`;
@@ -151,8 +153,13 @@ export class CustomControlsTreeProvider implements vscode.TreeDataProvider<Contr
       // Styles inside a view, or an `x:Class` Styles added from code, are applied by their owner.
       const warn = !theme.inAppScope && theme.injectable;
       node.description = theme.inAppScope ? 'merged in App.axaml' : theme.injectable ? 'not merged in App.axaml' : 'scoped to its file';
-      node.iconPath = new vscode.ThemeIcon(warn ? 'warning' : 'symbol-color', warn ? new vscode.ThemeColor('problemsWarningIcon.foreground') : undefined);
-      node.tooltip = warn ? 'The previewer injects this theme automatically, but at runtime it only applies if App.axaml (or a parent) merges the file.' : undefined;
+      node.iconPath = new vscode.ThemeIcon(
+        warn ? 'warning' : 'symbol-color',
+        warn ? new vscode.ThemeColor('problemsWarningIcon.foreground') : undefined,
+      );
+      node.tooltip = warn
+        ? 'The previewer injects this theme automatically, but at runtime it only applies if App.axaml (or a parent) merges the file.'
+        : undefined;
       node.command = openAt(theme.uri, theme.offset);
       nodes.push(node);
     }
@@ -230,7 +237,9 @@ export class CustomControlCommands {
     if (!control) {
       return;
     }
-    const editor = [vscode.window.activeTextEditor, ...vscode.window.visibleTextEditors].find((e) => e && isMarkupPath(e.document.uri.path));
+    const editor = [vscode.window.activeTextEditor, ...vscode.window.visibleTextEditors].find(
+      (e) => e && isMarkupPath(e.document.uri.path),
+    );
     if (!editor) {
       void vscode.window.showInformationMessage('Open an .axaml file to insert the control into.');
       return;

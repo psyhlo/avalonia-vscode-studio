@@ -69,11 +69,7 @@ export class DotnetCli {
       this.logger.error('Unable to run the .NET CLI', error);
       const download = 'Download .NET';
       const settings = 'Configure Path';
-      const choice = await vscode.window.showErrorMessage(
-        `Avalonia: the .NET SDK could not be found (${message}).`,
-        download,
-        settings,
-      );
+      const choice = await vscode.window.showErrorMessage(`Avalonia: the .NET SDK could not be found (${message}).`, download, settings);
       if (choice === download) {
         void vscode.env.openExternal(vscode.Uri.parse('https://dotnet.microsoft.com/download'));
       } else if (choice === settings) {

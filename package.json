@@ -1043,6 +1043,9 @@
     "package": "npm run check-types && node esbuild.mjs --production",
     "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.webview.json",
     "lint": "eslint src test",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"test/**/*.mjs\" \"*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"test/**/*.mjs\" \"*.mjs\"",
+    "schema:gen": "dotnet run --project tools/schema-gen -- data/avalonia-schema.json",
     "test": "node esbuild.mjs --tests && node test/run-unit.mjs",
     "test:integration": "npm run compile && node esbuild.mjs --integration && node test/integration/runTest.mjs",
     "vsix": "vsce package"
@@ -1062,6 +1065,7 @@
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
     "typescript": "^5.6.0",
     "typescript-eslint": "^8.75.0"
   }

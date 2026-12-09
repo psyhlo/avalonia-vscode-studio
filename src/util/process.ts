@@ -191,11 +191,7 @@ export function runProcess(command: string, args: readonly string[], options: Ru
 
     child.on('error', (error: NodeJS.ErrnoException) => {
       finish(() =>
-        reject(
-          error.code === 'ENOENT'
-            ? new ProcessError(`'${command}' was not found. Make sure it is installed and on PATH.`)
-            : error,
-        ),
+        reject(error.code === 'ENOENT' ? new ProcessError(`'${command}' was not found. Make sure it is installed and on PATH.`) : error),
       );
     });
     child.on('close', (code) => {

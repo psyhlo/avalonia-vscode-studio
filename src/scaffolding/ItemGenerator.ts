@@ -183,7 +183,11 @@ export class ItemGenerator {
    * Creates the ViewModel for a view (unless it already exists) using the project's conventions
    * (ViewModels folder, ViewModelBase, MVVM toolkit). Used by "Generate ViewModel Stub".
    */
-  async ensureViewModel(project: AvaloniaProject, viewUri: vscode.Uri, viewName: string): Promise<{ className: string; namespace: string; uri: vscode.Uri; created: boolean }> {
+  async ensureViewModel(
+    project: AvaloniaProject,
+    viewUri: vscode.Uri,
+    viewName: string,
+  ): Promise<{ className: string; namespace: string; uri: vscode.Uri; created: boolean }> {
     const nameError = validateTypeName(viewName);
     if (nameError) {
       throw new Error(`Invalid view name '${viewName}': ${nameError}`);
@@ -211,7 +215,13 @@ export class ItemGenerator {
   }
 
   /** Writes `Name.axaml` (given markup) and its code-behind into `folder`. Used by "Extract to UserControl". */
-  async writeUserControl(project: AvaloniaProject, folder: vscode.Uri, className: string, namespace: string, markup: string): Promise<vscode.Uri> {
+  async writeUserControl(
+    project: AvaloniaProject,
+    folder: vscode.Uri,
+    className: string,
+    namespace: string,
+    markup: string,
+  ): Promise<vscode.Uri> {
     const nameError = validateTypeName(className);
     if (nameError) {
       throw new Error(`Invalid UserControl name '${className}': ${nameError}`);
@@ -254,7 +264,8 @@ export class ItemGenerator {
     const { style, baseClass } = await this.detectViewModelConventions(project, this.namespaceFor(project, folder));
 
     if (setting === 'ask') {
-      const styleLabel = style === 'communityToolkit' ? 'CommunityToolkit.Mvvm' : style === 'reactiveUI' ? 'ReactiveUI' : 'INotifyPropertyChanged';
+      const styleLabel =
+        style === 'communityToolkit' ? 'CommunityToolkit.Mvvm' : style === 'reactiveUI' ? 'ReactiveUI' : 'INotifyPropertyChanged';
       const create = {
         label: `$(symbol-class) With ${className}`,
         description: alreadyExists ? `${displayPath(uri)} (exists, will be bound)` : `${displayPath(uri)} · ${styleLabel}`,
@@ -295,7 +306,10 @@ export class ItemGenerator {
   }
 
   /** Project conventions, unless `avalonia.mvvm.framework` forces a toolkit. */
-  private async detectViewModelConventions(project: AvaloniaProject, viewModelNamespace: string): Promise<{ style: ViewModelStyle; baseClass?: TypeRef }> {
+  private async detectViewModelConventions(
+    project: AvaloniaProject,
+    viewModelNamespace: string,
+  ): Promise<{ style: ViewModelStyle; baseClass?: TypeRef }> {
     const detected = await this.detectFromProject(project, viewModelNamespace);
     const forced = config.mvvmFramework(project.uri);
     if (forced === 'auto') {
@@ -348,7 +362,12 @@ export class ItemGenerator {
   // -------------------------------------------------------------------------------------------
   // App.axaml registration
 
-  private async registerInApplication(project: AvaloniaProject, kind: ItemKind, markupUri: vscode.Uri, avaloniaMajor: number): Promise<void> {
+  private async registerInApplication(
+    project: AvaloniaProject,
+    kind: ItemKind,
+    markupUri: vscode.Uri,
+    avaloniaMajor: number,
+  ): Promise<void> {
     const registration = appRegistrationFor(kind, avaloniaMajor);
     const mode = config.registerInApp(markupUri);
     if (!registration || mode === 'never') {

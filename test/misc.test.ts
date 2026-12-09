@@ -47,7 +47,9 @@ describe('AXAML root parsing', () => {
   });
 
   it('handles prefixed roots, prologs and comments', () => {
-    const root = parseAxamlRoot('<?xml version="1.0"?>\n<!-- <Window x:Class="Nope"/> -->\n<c:PageBase xmlns:c="clr-namespace:My.Controls;assembly=My" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="My.Page"/>');
+    const root = parseAxamlRoot(
+      '<?xml version="1.0"?>\n<!-- <Window x:Class="Nope"/> -->\n<c:PageBase xmlns:c="clr-namespace:My.Controls;assembly=My" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="My.Page"/>',
+    );
     assert.equal(root?.prefix, 'c');
     assert.equal(root?.localName, 'PageBase');
     assert.equal(root?.xClass, 'My.Page');
@@ -77,7 +79,8 @@ describe('DevTools package handling', () => {
   });
 
   it('turns a package reference into the Debug-only template form', () => {
-    const csproj = '<Project>\r\n  <ItemGroup>\r\n    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />\r\n  </ItemGroup>\r\n</Project>';
+    const csproj =
+      '<Project>\r\n  <ItemGroup>\r\n    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />\r\n  </ItemGroup>\r\n</Project>';
     const result = makeDebugOnlyReference(csproj, 'AvaloniaUI.DiagnosticsSupport');
     assert.equal(
       result,
@@ -109,7 +112,13 @@ describe('startup projects', () => {
   it('builds the right dotnet arguments per platform', () => {
     assert.deepEqual(dotnetArgsFor('run', 'a.csproj', 'net10.0'), ['run', '--project', 'a.csproj', '--framework', 'net10.0']);
     assert.deepEqual(dotnetArgsFor('run', 'a.csproj', undefined), ['run', '--project', 'a.csproj']);
-    assert.deepEqual(dotnetArgsFor('run', 'a.csproj', 'net10.0-android'), ['build', 'a.csproj', '--framework', 'net10.0-android', '-t:Run']);
+    assert.deepEqual(dotnetArgsFor('run', 'a.csproj', 'net10.0-android'), [
+      'build',
+      'a.csproj',
+      '--framework',
+      'net10.0-android',
+      '-t:Run',
+    ]);
     assert.deepEqual(dotnetArgsFor('build', 'a.csproj', 'net10.0-browser'), ['build', 'a.csproj', '--framework', 'net10.0-browser']);
   });
 });
@@ -132,7 +141,9 @@ describe('markup files', () => {
   });
 
   it('tells Avalonia XAML from WPF XAML by its namespace', () => {
-    assert.ok(isAvaloniaMarkup('<UserControl xmlns="https://github.com/avaloniaui"\n  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">'));
+    assert.ok(
+      isAvaloniaMarkup('<UserControl xmlns="https://github.com/avaloniaui"\n  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">'),
+    );
     assert.ok(isAvaloniaMarkup("<Styles xmlns:av = 'https://github.com/avaloniaui'>"));
     assert.ok(!isAvaloniaMarkup('<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">'));
   });

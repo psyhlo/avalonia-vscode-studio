@@ -281,7 +281,9 @@ export class ProjectIndex implements vscode.Disposable {
   /** Finds a class by CLR namespace and name. */
   async findClass(project: AvaloniaProject, namespace: string | undefined, name: string): Promise<IndexedClass | undefined> {
     const classes = await this.classes(project);
-    return classes.find((c) => c.name === name && (namespace === undefined || c.namespace === namespace)) ?? classes.find((c) => c.name === name);
+    return (
+      classes.find((c) => c.name === name && (namespace === undefined || c.namespace === namespace)) ?? classes.find((c) => c.name === name)
+    );
   }
 
   /** Code-behind class of an AXAML file, from its `x:Class`. */

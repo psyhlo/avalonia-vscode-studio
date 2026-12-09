@@ -15,11 +15,13 @@ export type NonUiReason =
   | 'geometry'
   | 'resource uri';
 
-const SQL = /^\s*(select\s+.+\s+from\b|insert\s+into\b|update\s+\w+\s+set\b|delete\s+from\b|create\s+(table|index|view)\b|alter\s+table\b|drop\s+(table|index)\b|with\s+\w+\s+as\s*\()/is;
+const SQL =
+  /^\s*(select\s+.+\s+from\b|insert\s+into\b|update\s+\w+\s+set\b|delete\s+from\b|create\s+(table|index|view)\b|alter\s+table\b|drop\s+(table|index)\b|with\s+\w+\s+as\s*\()/is;
 const URL = /^[a-z][\w+.-]*:\/\/|^(mailto|tel|data|file|avares|resm):/i;
 const WINDOWS_PATH = /^[a-zA-Z]:[\\/]|\\\\|^\.{1,2}[\\/]/;
 const UNIX_PATH = /^(\/|~\/)[\w.-]+(\/[\w.-]*)*$/;
-const FILE_NAME = /^[\w.-]+\.(json|xml|axaml|xaml|png|jpe?g|svg|ico|gif|txt|csv|db|sqlite|dll|exe|log|config|ini|ttf|otf|wav|mp3|mp4|zip|md|html?|css|js|resx)$/i;
+const FILE_NAME =
+  /^[\w.-]+\.(json|xml|axaml|xaml|png|jpe?g|svg|ico|gif|txt|csv|db|sqlite|dll|exe|log|config|ini|ttf|otf|wav|mp3|mp4|zip|md|html?|css|js|resx)$/i;
 const REGEX_HINTS = /(\\[dwsbDWSB]|\[\^?[\w-]+\]|\(\?[:=!<]|[*+?]\)|\^\(|\)\$|\{\d+,\d*\}|^\^|\$$)/;
 const FORMAT_ONLY = /^(\{\d+(:[^}]*)?\}|[\s\-/:.,])+$/;
 const DATE_FORMAT = /^[yMdHhmsftzK\s\-/:.,'T]+$/;

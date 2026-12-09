@@ -69,52 +69,250 @@ export interface CSharpScanOptions {
 export const DEFAULT_IGNORED_INVOCATIONS = ['Console.*', 'Debug.*', 'Trace.*', '*.Log*', 'Log.*', 'Logger.*', '_logger.*', 'logger.*'];
 
 const UI_PROPERTIES = new Set([
-  'Content', 'Text', 'Title', 'Header', 'Watermark', 'PlaceholderText', 'Tip', 'ToolTip', 'Description', 'Label',
-  'Message', 'Caption', 'Subtitle', 'ErrorMessage', 'StatusText', 'PrimaryButtonText', 'SecondaryButtonText',
-  'CloseButtonText', 'Hint', 'Prompt', 'DisplayName', 'Placeholder', 'Summary', 'Body', 'Footer', 'Greeting',
+  'Content',
+  'Text',
+  'Title',
+  'Header',
+  'Watermark',
+  'PlaceholderText',
+  'Tip',
+  'ToolTip',
+  'Description',
+  'Label',
+  'Message',
+  'Caption',
+  'Subtitle',
+  'ErrorMessage',
+  'StatusText',
+  'PrimaryButtonText',
+  'SecondaryButtonText',
+  'CloseButtonText',
+  'Hint',
+  'Prompt',
+  'DisplayName',
+  'Placeholder',
+  'Summary',
+  'Body',
+  'Footer',
+  'Greeting',
 ]);
-const UI_PROPERTY_SUFFIX = /(Text|Title|Header|Message|Label|Caption|Description|Tooltip|ToolTip|Watermark|Placeholder|Prompt|Hint|Greeting)$/;
+const UI_PROPERTY_SUFFIX =
+  /(Text|Title|Header|Message|Label|Caption|Description|Tooltip|ToolTip|Watermark|Placeholder|Prompt|Hint|Greeting)$/;
 
 const UI_METHODS = new Set([
-  'Show', 'ShowAsync', 'ShowDialog', 'ShowDialogAsync', 'ShowWindowDialogAsync', 'ShowMessage', 'ShowMessageAsync',
-  'ShowError', 'ShowErrorAsync', 'ShowWarning', 'ShowWarningAsync', 'ShowInfo', 'ShowInfoAsync', 'ShowNotification',
-  'Notify', 'Alert', 'Confirm', 'ConfirmAsync', 'GetMessageBoxStandard', 'GetMessageBoxCustom', 'SetTip', 'AddError',
-  'ShowToast', 'Toast',
+  'Show',
+  'ShowAsync',
+  'ShowDialog',
+  'ShowDialogAsync',
+  'ShowWindowDialogAsync',
+  'ShowMessage',
+  'ShowMessageAsync',
+  'ShowError',
+  'ShowErrorAsync',
+  'ShowWarning',
+  'ShowWarningAsync',
+  'ShowInfo',
+  'ShowInfoAsync',
+  'ShowNotification',
+  'Notify',
+  'Alert',
+  'Confirm',
+  'ConfirmAsync',
+  'GetMessageBoxStandard',
+  'GetMessageBoxCustom',
+  'SetTip',
+  'AddError',
+  'ShowToast',
+  'Toast',
 ]);
-const UI_TYPES = new Set(['Notification', 'ValidationResult', 'DataValidationException', 'ValidationException', 'MessageBoxStandardParams', 'FormattedText']);
+const UI_TYPES = new Set([
+  'Notification',
+  'ValidationResult',
+  'DataValidationException',
+  'ValidationException',
+  'MessageBoxStandardParams',
+  'FormattedText',
+]);
 const UI_EXCEPTIONS = new Set(['DataValidationException', 'ValidationException']);
 
 const NON_UI_METHODS = new Set([
-  'ContainsKey', 'TryGetValue', 'TryAdd', 'GetValueOrDefault', 'GetSection', 'GetConnectionString', 'GetEnvironmentVariable',
-  'SetEnvironmentVariable', 'Combine', 'GetFullPath', 'ReadAllText', 'ReadAllTextAsync', 'WriteAllText', 'WriteAllTextAsync',
-  'ReadAllLines', 'AppendAllText', 'Exists', 'Open', 'OpenRead', 'OpenWrite', 'Delete', 'Move', 'Copy', 'CreateDirectory',
-  'GetFiles', 'GetDirectories', 'EnumerateFiles', 'GetType', 'GetProperty', 'GetMethod', 'GetField', 'GetEvent', 'Parse',
-  'ParseExact', 'TryParse', 'TryParseExact', 'IsMatch', 'Match', 'Matches', 'Split', 'Equals', 'StartsWith', 'EndsWith',
-  'Contains', 'IndexOf', 'LastIndexOf', 'Replace', 'Trim', 'TrimStart', 'TrimEnd', 'ToString', 'FindControl', 'Find',
-  'FindResource', 'TryFindResource', 'TryGetResource', 'FindNameScope', 'GetTemplateChild', 'Register', 'RegisterAttached',
-  'RegisterDirect', 'AddOwner', 'OnPropertyChanged', 'RaisePropertyChanged', 'NotifyPropertyChanged', 'SetProperty',
-  'RaiseAndSetIfChanged', 'GetAsync', 'PostAsync', 'PutAsync', 'DeleteAsync', 'GetStringAsync', 'GetFromJsonAsync',
-  'PostAsJsonAsync', 'SendAsync', 'ExecuteSqlRaw', 'ExecuteSqlRawAsync', 'FromSqlRaw', 'Query', 'QueryAsync',
-  'Execute', 'ExecuteAsync', 'ExecuteScalar', 'ExecuteNonQuery', 'GetString', 'GetInt32', 'GetOrdinal', 'SetValue',
-  'GetValue', 'Navigate', 'NavigateTo', 'Start', 'Load', 'LoadFrom', 'GetManifestResourceStream', 'Serialize',
-  'Deserialize', 'Subscribe', 'Publish', 'Send', 'Invoke', 'InvokeAsync', 'Throw', 'ThrowIfNull', 'ThrowIfNullOrEmpty',
-  'Assert', 'Fail', 'Equal', 'Add', 'Remove', 'Set', 'Toggle', 'Push',
+  'ContainsKey',
+  'TryGetValue',
+  'TryAdd',
+  'GetValueOrDefault',
+  'GetSection',
+  'GetConnectionString',
+  'GetEnvironmentVariable',
+  'SetEnvironmentVariable',
+  'Combine',
+  'GetFullPath',
+  'ReadAllText',
+  'ReadAllTextAsync',
+  'WriteAllText',
+  'WriteAllTextAsync',
+  'ReadAllLines',
+  'AppendAllText',
+  'Exists',
+  'Open',
+  'OpenRead',
+  'OpenWrite',
+  'Delete',
+  'Move',
+  'Copy',
+  'CreateDirectory',
+  'GetFiles',
+  'GetDirectories',
+  'EnumerateFiles',
+  'GetType',
+  'GetProperty',
+  'GetMethod',
+  'GetField',
+  'GetEvent',
+  'Parse',
+  'ParseExact',
+  'TryParse',
+  'TryParseExact',
+  'IsMatch',
+  'Match',
+  'Matches',
+  'Split',
+  'Equals',
+  'StartsWith',
+  'EndsWith',
+  'Contains',
+  'IndexOf',
+  'LastIndexOf',
+  'Replace',
+  'Trim',
+  'TrimStart',
+  'TrimEnd',
+  'ToString',
+  'FindControl',
+  'Find',
+  'FindResource',
+  'TryFindResource',
+  'TryGetResource',
+  'FindNameScope',
+  'GetTemplateChild',
+  'Register',
+  'RegisterAttached',
+  'RegisterDirect',
+  'AddOwner',
+  'OnPropertyChanged',
+  'RaisePropertyChanged',
+  'NotifyPropertyChanged',
+  'SetProperty',
+  'RaiseAndSetIfChanged',
+  'GetAsync',
+  'PostAsync',
+  'PutAsync',
+  'DeleteAsync',
+  'GetStringAsync',
+  'GetFromJsonAsync',
+  'PostAsJsonAsync',
+  'SendAsync',
+  'ExecuteSqlRaw',
+  'ExecuteSqlRawAsync',
+  'FromSqlRaw',
+  'Query',
+  'QueryAsync',
+  'Execute',
+  'ExecuteAsync',
+  'ExecuteScalar',
+  'ExecuteNonQuery',
+  'GetString',
+  'GetInt32',
+  'GetOrdinal',
+  'SetValue',
+  'GetValue',
+  'Navigate',
+  'NavigateTo',
+  'Start',
+  'Load',
+  'LoadFrom',
+  'GetManifestResourceStream',
+  'Serialize',
+  'Deserialize',
+  'Subscribe',
+  'Publish',
+  'Send',
+  'Invoke',
+  'InvokeAsync',
+  'Throw',
+  'ThrowIfNull',
+  'ThrowIfNullOrEmpty',
+  'Assert',
+  'Fail',
+  'Equal',
+  'Add',
+  'Remove',
+  'Set',
+  'Toggle',
+  'Push',
 ]);
 /** `Add`/`Remove`/`Set` are only noise for these receivers (`Classes.Add("selected")`), not for `Items.Add("Text")`. */
 const RECEIVER_SENSITIVE_METHODS = new Set(['Add', 'Remove', 'Set', 'Toggle', 'Push']);
-const NON_UI_RECEIVER = /^(Classes|PseudoClasses|Styles|Headers|DefaultRequestHeaders|Parameters|Query|Args|Arguments|Environment|Properties|Metadata|Tags|Keys|Cache|Settings|Config|Configuration)$/;
+const NON_UI_RECEIVER =
+  /^(Classes|PseudoClasses|Styles|Headers|DefaultRequestHeaders|Parameters|Query|Args|Arguments|Environment|Properties|Metadata|Tags|Keys|Cache|Settings|Config|Configuration)$/;
 
 const NON_UI_TYPES = new Set([
-  'Uri', 'Regex', 'SqlCommand', 'SqlConnection', 'SqliteCommand', 'SqliteConnection', 'NpgsqlCommand', 'FileInfo',
-  'DirectoryInfo', 'FileStream', 'StreamReader', 'StreamWriter', 'CultureInfo', 'Guid', 'Version', 'HttpRequestMessage',
-  'ProcessStartInfo', 'EventId', 'ActivitySource', 'Meter', 'Bitmap', 'WindowIcon', 'FontFamily', 'KeyGesture',
-  'PropertyPath', 'StringContent', 'MediaTypeHeaderValue', 'EventWaitHandle', 'Mutex', 'Semaphore', 'XName',
-  'XElement', 'XAttribute', 'JsonSerializerOptions', 'Claim',
+  'Uri',
+  'Regex',
+  'SqlCommand',
+  'SqlConnection',
+  'SqliteCommand',
+  'SqliteConnection',
+  'NpgsqlCommand',
+  'FileInfo',
+  'DirectoryInfo',
+  'FileStream',
+  'StreamReader',
+  'StreamWriter',
+  'CultureInfo',
+  'Guid',
+  'Version',
+  'HttpRequestMessage',
+  'ProcessStartInfo',
+  'EventId',
+  'ActivitySource',
+  'Meter',
+  'Bitmap',
+  'WindowIcon',
+  'FontFamily',
+  'KeyGesture',
+  'PropertyPath',
+  'StringContent',
+  'MediaTypeHeaderValue',
+  'EventWaitHandle',
+  'Mutex',
+  'Semaphore',
+  'XName',
+  'XElement',
+  'XAttribute',
+  'JsonSerializerOptions',
+  'Claim',
 ]);
 
 const LOG_METHODS = new Set([
-  'Log', 'LogTrace', 'LogDebug', 'LogInformation', 'LogWarning', 'LogError', 'LogCritical', 'Verbose', 'Debug',
-  'Information', 'Warning', 'Error', 'Fatal', 'Info', 'Warn', 'Trace', 'Write', 'WriteLine', 'BeginScope',
+  'Log',
+  'LogTrace',
+  'LogDebug',
+  'LogInformation',
+  'LogWarning',
+  'LogError',
+  'LogCritical',
+  'Verbose',
+  'Debug',
+  'Information',
+  'Warning',
+  'Error',
+  'Fatal',
+  'Info',
+  'Warn',
+  'Trace',
+  'Write',
+  'WriteLine',
+  'BeginScope',
 ]);
 
 const UI_ATTRIBUTE_NAMED_ARGS = new Set(['ErrorMessage']);
@@ -126,7 +324,10 @@ const STATEMENT_KEYWORDS = new Set(['if', 'while', 'for', 'foreach', 'switch', '
 
 function globToRegExp(pattern: string): RegExp {
   const collapsed = pattern.replace(/\*+/g, '*');
-  const escaped = collapsed.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+  const escaped = collapsed
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '.*')
+    .replace(/\?/g, '.');
   return new RegExp(`^${escaped}$`);
 }
 
@@ -160,7 +361,10 @@ function analyze(tokens: Token[]): Analysis {
     enclosing[i] = brackets.length > 0 ? brackets[brackets.length - 1] : -1;
     classNames[i] = classStack.length > 0 ? classStack[classStack.length - 1].name : undefined;
 
-    if (token.kind === 'identifier' && (token.text === 'class' || token.text === 'record' || token.text === 'struct' || token.text === 'interface')) {
+    if (
+      token.kind === 'identifier' &&
+      (token.text === 'class' || token.text === 'record' || token.text === 'struct' || token.text === 'interface')
+    ) {
       const next = tokens[i + 1];
       if (next?.kind === 'identifier' && next.text !== 'class' && next.text !== 'struct') {
         pendingClass = next.text;
@@ -418,7 +622,10 @@ function classify(
     // Attribute arguments: [Required(ErrorMessage = "…")], [Display(Name = "…")]. Only arguments with a
     // resource-based counterpart (ErrorMessageResourceName, Display.ResourceType) can be localized.
     if (outer >= 0 && attributeOpeners.has(outer) && tokens[outer].text === '[') {
-      const attributeName = calleeBefore(tokens, opener).segments.pop()?.replace(/Attribute$/, '') ?? '';
+      const attributeName =
+        calleeBefore(tokens, opener)
+          .segments.pop()
+          ?.replace(/Attribute$/, '') ?? '';
       if (options.ignoredAttributes?.some((a) => a.replace(/Attribute$/, '') === attributeName)) {
         return exclude(`ignored attribute [${attributeName}]`);
       }
@@ -504,7 +711,10 @@ function classify(
       if (UI_PROPERTIES.has(member) || UI_PROPERTY_SUFFIX.test(member) || options.uiProperties?.includes(member)) {
         return include('high', `assignment to ${member}`, member, target === 'this' ? undefined : target);
       }
-      const declaredString = beforeMember?.text === 'string' || beforeMember?.text === 'String' || (beforeMember?.text === '?' && tokens[index - 4]?.text === 'string');
+      const declaredString =
+        beforeMember?.text === 'string' ||
+        beforeMember?.text === 'String' ||
+        (beforeMember?.text === '?' && tokens[index - 4]?.text === 'string');
       if (declaredString) {
         const observable = hasAttributeBefore(tokens, start, 'ObservableProperty');
         if (observable || isViewModel) {

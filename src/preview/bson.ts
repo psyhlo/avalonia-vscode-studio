@@ -165,7 +165,12 @@ function decodeValue(buffer: Buffer, type: number, position: number, bodyEnd: nu
       return decodeDocument(buffer, position, bodyEnd, depth + 1);
     case BsonType.Array: {
       const { value, end } = decodeDocument(buffer, position, bodyEnd, depth + 1);
-      return { value: Object.keys(value).sort((a, b) => Number(a) - Number(b)).map((k) => value[k]), end };
+      return {
+        value: Object.keys(value)
+          .sort((a, b) => Number(a) - Number(b))
+          .map((k) => value[k]),
+        end,
+      };
     }
     case BsonType.Binary: {
       requireBytes(5);

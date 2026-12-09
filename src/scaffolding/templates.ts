@@ -13,9 +13,27 @@ export interface ItemKindInfo {
 
 export const ITEM_KINDS: readonly ItemKindInfo[] = [
   { kind: 'window', label: 'Window', description: 'Window.axaml + Window.axaml.cs', defaultName: 'NewWindow', supportsViewModel: true },
-  { kind: 'userControl', label: 'UserControl', description: 'UserControl.axaml + UserControl.axaml.cs', defaultName: 'NewView', supportsViewModel: true },
-  { kind: 'templatedControl', label: 'TemplatedControl', description: 'Control.axaml (ControlTheme) + Control.cs', defaultName: 'NewControl', supportsViewModel: false },
-  { kind: 'resourceDictionary', label: 'ResourceDictionary', description: 'Resource dictionary .axaml file', defaultName: 'Resources', supportsViewModel: false },
+  {
+    kind: 'userControl',
+    label: 'UserControl',
+    description: 'UserControl.axaml + UserControl.axaml.cs',
+    defaultName: 'NewView',
+    supportsViewModel: true,
+  },
+  {
+    kind: 'templatedControl',
+    label: 'TemplatedControl',
+    description: 'Control.axaml (ControlTheme) + Control.cs',
+    defaultName: 'NewControl',
+    supportsViewModel: false,
+  },
+  {
+    kind: 'resourceDictionary',
+    label: 'ResourceDictionary',
+    description: 'Resource dictionary .axaml file',
+    defaultName: 'Resources',
+    supportsViewModel: false,
+  },
   { kind: 'styles', label: 'Styles', description: 'Styles .axaml file', defaultName: 'Styles', supportsViewModel: false },
 ];
 
@@ -128,12 +146,7 @@ function qualified(namespace: string, name: string): string {
 function viewCodeBehind(baseType: 'Window' | 'UserControl', ctx: ItemTemplateContext): string {
   const legacy = (ctx.avaloniaMajor ?? 11) < 11;
   const usings = legacy ? ['Avalonia', 'Avalonia.Controls', 'Avalonia.Markup.Xaml'] : ['Avalonia.Controls'];
-  const members = [
-    `public ${ctx.className}()`,
-    '{',
-    `${INDENT}InitializeComponent();`,
-    '}',
-  ];
+  const members = [`public ${ctx.className}()`, '{', `${INDENT}InitializeComponent();`, '}'];
   if (legacy) {
     // Avalonia 0.10 has no XAML name generator, so InitializeComponent must be written by hand.
     members.push('', 'private void InitializeComponent()', '{', `${INDENT}AvaloniaXamlLoader.Load(this);`, '}');

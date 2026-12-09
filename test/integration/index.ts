@@ -109,7 +109,9 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
     async () => {
       await vscode.commands.executeCommand('workbench.view.extension.avalonia-explorer');
       const registered = new Set(await vscode.commands.getCommands(true));
-      const manifest = vscode.extensions.getExtension('avalonia-studio.avalonia-studio')!.packageJSON as { contributes: { commands: { command: string }[] } };
+      const manifest = vscode.extensions.getExtension('avalonia-studio.avalonia-studio')!.packageJSON as {
+        contributes: { commands: { command: string }[] };
+      };
       const missing = manifest.contributes.commands.map((c) => c.command).filter((c) => !registered.has(c));
       assert.deepEqual(missing, []);
     },
@@ -121,7 +123,11 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       const document = await vscode.workspace.openTextDocument(uri);
       const offset = document.getText().indexOf('Title="MvvmApp"') + 'Title="'.length + 2;
       const position = document.positionAt(offset);
-      const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>('vscode.executeCodeActionProvider', uri, new vscode.Range(position, position));
+      const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+        'vscode.executeCodeActionProvider',
+        uri,
+        new vscode.Range(position, position),
+      );
       assert.ok(
         actions.some((action) => action.title === 'Extract "MvvmApp" to localization resource'),
         actions.map((a) => a.title).join(', '),
@@ -183,7 +189,10 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       if (process.env.AVALONIA_IT_BUILD) {
         const { spawnSync } = await import('node:child_process');
         spawnSync('dotnet', ['build-server', 'shutdown'], { encoding: 'utf8' });
-        const build = spawnSync('dotnet', ['build', '-nologo', '-v', 'q', '--disable-build-servers'], { cwd: root.fsPath, encoding: 'utf8' });
+        const build = spawnSync('dotnet', ['build', '-nologo', '-v', 'q', '--disable-build-servers'], {
+          cwd: root.fsPath,
+          encoding: 'utf8',
+        });
         const errors = `${build.stdout}${build.stderr}`
           .split(/\r?\n/)
           .filter((line) => /error|warning/i.test(line))
@@ -210,7 +219,9 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(source));
       await vscode.workspace.fs.writeFile(
         vscode.Uri.joinPath(root, 'Views', 'Probe.axaml.cs'),
-        new TextEncoder().encode('using Avalonia.Controls;\n\nnamespace MvvmApp.Views;\n\npublic partial class Probe : UserControl\n{\n    public Probe()\n    {\n        InitializeComponent();\n    }\n}\n'),
+        new TextEncoder().encode(
+          'using Avalonia.Controls;\n\nnamespace MvvmApp.Views;\n\npublic partial class Probe : UserControl\n{\n    public Probe()\n    {\n        InitializeComponent();\n    }\n}\n',
+        ),
       );
       const document = await vscode.workspace.openTextDocument(uri);
       const at = (needle: string, delta = 0) => document.positionAt(source.indexOf(needle) + delta);
@@ -232,15 +243,28 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       assert.ok(paths.has('Greeting'), `binding path from x:DataType: ${[...paths].join(',')}`);
 
       const hover = await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', uri, at('<Button', 2));
-      const hoverText = hover.flatMap((h) => h.contents.map((c) => (typeof c === 'string' ? c : (c as vscode.MarkdownString).value))).join('\n');
+      const hoverText = hover
+        .flatMap((h) => h.contents.map((c) => (typeof c === 'string' ? c : (c as vscode.MarkdownString).value)))
+        .join('\n');
       assert.match(hoverText, /class Button : ContentControl/);
       const geometryHover = await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', uri, at('M0,0', 2));
-      assert.match(geometryHover.flatMap((h) => h.contents.map((c) => (c as vscode.MarkdownString).value)).join(''), /data:image\/svg\+xml;base64/);
+      assert.match(
+        geometryHover.flatMap((h) => h.contents.map((c) => (c as vscode.MarkdownString).value)).join(''),
+        /data:image\/svg\+xml;base64/,
+      );
 
-      const definition = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>('vscode.executeDefinitionProvider', uri, at('vm:MainViewModel', 5));
+      const definition = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>(
+        'vscode.executeDefinitionProvider',
+        uri,
+        at('vm:MainViewModel', 5),
+      );
       const target = definition[0] && ('uri' in definition[0] ? definition[0].uri : definition[0].targetUri);
       assert.ok(target?.path.endsWith('/ViewModels/MainViewModel.cs'), `definition ${target?.path}`);
-      const bindingDefinition = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>('vscode.executeDefinitionProvider', uri, at('Greeting}', 3));
+      const bindingDefinition = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>(
+        'vscode.executeDefinitionProvider',
+        uri,
+        at('Greeting}', 3),
+      );
       assert.ok(bindingDefinition.length > 0, 'binding path definition');
 
       const colors = await vscode.commands.executeCommand<vscode.ColorInformation[]>('vscode.executeDocumentColorProvider', uri);
@@ -252,9 +276,16 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
     async (_api, root) => {
       const uri = vscode.Uri.joinPath(root, 'Views', 'MainWindow.axaml');
       const document = await vscode.workspace.openTextDocument(uri);
-      const hints = await vscode.commands.executeCommand<vscode.InlayHint[]>('vscode.executeInlayHintProvider', uri, new vscode.Range(0, 0, document.lineCount, 0));
+      const hints = await vscode.commands.executeCommand<vscode.InlayHint[]>(
+        'vscode.executeInlayHintProvider',
+        uri,
+        new vscode.Range(0, 0, document.lineCount, 0),
+      );
       const labels = hints.map((h) => (typeof h.label === 'string' ? h.label : h.label.map((p) => p.value).join('')));
-      assert.ok(labels.some((l) => l.includes('"MvvmApp"')), labels.join(' | '));
+      assert.ok(
+        labels.some((l) => l.includes('"MvvmApp"')),
+        labels.join(' | '),
+      );
     },
   ],
   [
@@ -270,8 +301,15 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
 
       const buttonOffset = document.getText().indexOf('<Button');
       const position = document.positionAt(buttonOffset + 2);
-      const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>('vscode.executeCodeActionProvider', probe, new vscode.Range(position, position));
-      assert.ok(actions.some((a) => a.title === 'Wrap <Button> with Border'), actions.map((a) => a.title).join(', '));
+      const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+        'vscode.executeCodeActionProvider',
+        probe,
+        new vscode.Range(position, position),
+      );
+      assert.ok(
+        actions.some((a) => a.title === 'Wrap <Button> with Border'),
+        actions.map((a) => a.title).join(', '),
+      );
       await vscode.commands.executeCommand('avalonia.refactor.wrapWith', probe, buttonOffset + 2, buttonOffset + 2, 'Border');
       assert.match(document.getText(), /<Border Padding="8">\n {12}<Button /);
 
@@ -291,11 +329,15 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       const settings = vscode.Uri.joinPath(root, 'Views', 'SettingsView.axaml');
       await vscode.workspace.fs.writeFile(
         settings,
-        new TextEncoder().encode('<UserControl xmlns="https://github.com/avaloniaui"\n             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n             x:Class="MvvmApp.Views.SettingsView">\n    <TextBlock Text="{Binding IsBusy}" />\n</UserControl>\n'),
+        new TextEncoder().encode(
+          '<UserControl xmlns="https://github.com/avaloniaui"\n             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n             x:Class="MvvmApp.Views.SettingsView">\n    <TextBlock Text="{Binding IsBusy}" />\n</UserControl>\n',
+        ),
       );
       await vscode.workspace.fs.writeFile(
         vscode.Uri.joinPath(root, 'Views', 'SettingsView.axaml.cs'),
-        new TextEncoder().encode('using Avalonia.Controls;\n\nnamespace MvvmApp.Views;\n\npublic partial class SettingsView : UserControl\n{\n    public SettingsView()\n    {\n        InitializeComponent();\n    }\n}\n'),
+        new TextEncoder().encode(
+          'using Avalonia.Controls;\n\nnamespace MvvmApp.Views;\n\npublic partial class SettingsView : UserControl\n{\n    public SettingsView()\n    {\n        InitializeComponent();\n    }\n}\n',
+        ),
       );
       const restore = stub('showInformationMessage', async () => undefined);
       try {
@@ -306,7 +348,9 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       const view = (await vscode.workspace.openTextDocument(settings)).getText();
       assert.match(view, /x:DataType="vm:SettingsViewModel"/);
       assert.match(view, /<Design.DataContext>/);
-      const vm = new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, 'ViewModels', 'SettingsViewModel.cs')));
+      const vm = new TextDecoder().decode(
+        await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, 'ViewModels', 'SettingsViewModel.cs')),
+      );
       assert.match(vm, /public partial class SettingsViewModel : ViewModelBase/);
       await vscode.workspace.saveAll();
     },
@@ -319,7 +363,10 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       const badge = byName.get('Badge');
       assert.ok(badge, controls.map((c) => c.name).join(', '));
       assert.equal(badge.kind, 'templated');
-      assert.deepEqual(badge.properties.map((p) => `${p.kind}:${p.name}:${p.type}`), ['styled:Text:string?']);
+      assert.deepEqual(
+        badge.properties.map((p) => `${p.kind}:${p.name}:${p.type}`),
+        ['styled:Text:string?'],
+      );
       assert.equal(badge.themes.length, 1);
       assert.equal(badge.themes[0].inAppScope, false, 'BadgeTheme.axaml is not merged in App.axaml');
       assert.equal(badge.missingTheme, false);
@@ -338,7 +385,9 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       const uri = vscode.Uri.joinPath(root, 'Views', 'InsertProbe.axaml');
       await vscode.workspace.fs.writeFile(
         uri,
-        new TextEncoder().encode('<UserControl xmlns="https://github.com/avaloniaui"\n             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">\n    <StackPanel>\n        \n    </StackPanel>\n</UserControl>\n'),
+        new TextEncoder().encode(
+          '<UserControl xmlns="https://github.com/avaloniaui"\n             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">\n    <StackPanel>\n        \n    </StackPanel>\n</UserControl>\n',
+        ),
       );
       const editor = await vscode.window.showTextDocument(uri);
       const offset = editor.document.getText().indexOf('        \n') + 8;
@@ -415,13 +464,24 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       // The designer runs from a shadow copy, so the user's own build is not blocked by locked DLLs.
       const { spawnSync } = await import('node:child_process');
       const build = spawnSync('dotnet', ['build', '-nologo', '-v', 'q', '--disable-build-servers'], { cwd: root.fsPath, encoding: 'utf8' });
-      assert.equal(build.status, 0, `build while previewing failed:\n${(build.stdout + build.stderr).split(/\r?\n/).filter((l) => /error/.test(l)).join('\n')}`);
+      assert.equal(
+        build.status,
+        0,
+        `build while previewing failed:\n${(build.stdout + build.stderr)
+          .split(/\r?\n/)
+          .filter((l) => /error/.test(l))
+          .join('\n')}`,
+      );
       console.log('    dotnet build succeeded while the preview was running');
 
       // --- Custom-control sandbox -------------------------------------------------------------
       // Dashboard uses a TemplatedControl whose theme App.axaml does not merge (injected), a control
       // with Render() and a control that needs constructor arguments (wireframe).
-      const wireframed = waitFor((c) => c.kind === 'wireframes' && c.items.some((i) => i.name === 'ServiceCard'), 60_000, 'a ServiceCard wireframe');
+      const wireframed = waitFor(
+        (c) => c.kind === 'wireframes' && c.items.some((i) => i.name === 'ServiceCard'),
+        60_000,
+        'a ServiceCard wireframe',
+      );
       const dashboardFrame = waitFor((c) => c.kind === 'frame' && c.width > 100, 60_000, 'the dashboard frame');
       await api.preview.applySettings({ theme: 'Default', culture: '', device: 'design', inspector: true });
       const dashboard = await vscode.window.showTextDocument(vscode.Uri.joinPath(root, 'Views', 'Dashboard.axaml'));
@@ -429,7 +489,12 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       // The XAML compiler rejects controls without a parameterless constructor, so this only happens in live
       // (unsaved) edits: the preview must survive it.
       const gridEnd = dashboard.document.getText().indexOf('    </Grid>');
-      await dashboard.edit((b) => b.insert(dashboard.document.positionAt(gridEnd), '        <local:ServiceCard Grid.Row="2" Width="220" Height="70" HorizontalAlignment="Left" />\n'));
+      await dashboard.edit((b) =>
+        b.insert(
+          dashboard.document.positionAt(gridEnd),
+          '        <local:ServiceCard Grid.Row="2" Width="220" Height="70" HorizontalAlignment="Left" />\n',
+        ),
+      );
       const wf = (await wireframed) as Extract<Change, { kind: 'wireframes' }>;
       assert.match(wf.items.find((i) => i.name === 'ServiceCard')!.reason, /constructor/);
       await dashboardFrame;
@@ -449,17 +514,33 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       const original = gaugeDoc.getText();
       await vscode.window.showTextDocument(vscode.Uri.joinPath(root, 'Views', 'Dashboard.axaml'));
       await vscode.commands.executeCommand('avalonia.preview.openToSide');
-      const fallback = waitFor((c) => c.kind === 'problem' && c.problem?.kind === 'warning' && /Build failed/.test(c.problem.title), 240_000, 'the build-failure fallback');
-      const brokenGauge = waitFor((c) => c.kind === 'wireframes' && c.items.some((i) => i.name === 'Gauge' && /build error/.test(i.reason)), 240_000, 'a Gauge wireframe');
+      const fallback = waitFor(
+        (c) => c.kind === 'problem' && c.problem?.kind === 'warning' && /Build failed/.test(c.problem.title),
+        240_000,
+        'the build-failure fallback',
+      );
+      const brokenGauge = waitFor(
+        (c) => c.kind === 'wireframes' && c.items.some((i) => i.name === 'Gauge' && /build error/.test(i.reason)),
+        240_000,
+        'a Gauge wireframe',
+      );
       let edit = new vscode.WorkspaceEdit();
-      edit.replace(gaugeUri, new vscode.Range(gaugeDoc.positionAt(0), gaugeDoc.positionAt(original.length)), original.replace('public override void Render', 'int broken = ;\n    public override void Render'));
+      edit.replace(
+        gaugeUri,
+        new vscode.Range(gaugeDoc.positionAt(0), gaugeDoc.positionAt(original.length)),
+        original.replace('public override void Render', 'int broken = ;\n    public override void Render'),
+      );
       await vscode.workspace.applyEdit(edit);
       await gaugeDoc.save();
       await fallback;
       await brokenGauge;
       console.log('    build error: preview kept the last build and drew Gauge as a wireframe');
 
-      const rebuilt = waitFor((c) => c.kind === 'wireframes' && !c.items.some((i) => i.name === 'Gauge'), 240_000, 'recovery after fixing the build');
+      const rebuilt = waitFor(
+        (c) => c.kind === 'wireframes' && !c.items.some((i) => i.name === 'Gauge'),
+        240_000,
+        'recovery after fixing the build',
+      );
       edit = new vscode.WorkspaceEdit();
       edit.replace(gaugeUri, new vscode.Range(gaugeDoc.positionAt(0), gaugeDoc.positionAt(gaugeDoc.getText().length)), original);
       await vscode.workspace.applyEdit(edit);
@@ -486,7 +567,7 @@ export async function run(): Promise<void> {
       await test(api, root);
       console.log(`  ✔ ${name}`);
     } catch (error) {
-      console.log(`  ✖ ${name}\n    ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+      console.log(`  ✖ ${name}\n    ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
       failures.push(name);
     }
   }

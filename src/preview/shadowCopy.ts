@@ -52,7 +52,12 @@ export async function shadowCopy(source: string, destination: string): Promise<n
       const targetStat = await fs.lstat(item.to).catch(() => undefined);
       if (targetStat?.isSymbolicLink()) {
         await fs.unlink(item.to);
-      } else if (targetStat && targetStat.isFile() && targetStat.size === sourceStat.size && Math.abs(targetStat.mtimeMs - sourceStat.mtimeMs) < 1) {
+      } else if (
+        targetStat &&
+        targetStat.isFile() &&
+        targetStat.size === sourceStat.size &&
+        Math.abs(targetStat.mtimeMs - sourceStat.mtimeMs) < 1
+      ) {
         continue;
       }
       await copyWithRetry(item.from, item.to);

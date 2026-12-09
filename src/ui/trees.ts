@@ -58,7 +58,10 @@ export class ProjectsTreeProvider extends TreeProvider {
     private readonly startup: StartupProjectManager,
   ) {
     super();
-    this.disposables.push(projects.onDidChangeProjects(() => this.refresh()), startup.onDidChange(() => this.refresh()));
+    this.disposables.push(
+      projects.onDidChangeProjects(() => this.refresh()),
+      startup.onDidChange(() => this.refresh()),
+    );
   }
 
   protected async roots(): Promise<Node[]> {
@@ -72,16 +75,24 @@ export class ProjectsTreeProvider extends TreeProvider {
     const node = new Node(project.name, vscode.TreeItemCollapsibleState.Collapsed, () => this.details(project));
     node.resourceUri = project.uri;
     node.id = project.uri.toString();
-    node.description = [isStartup ? 'startup' : undefined, project.targetFrameworks.join(', '), project.avaloniaVersion ? `Avalonia ${project.avaloniaVersion}` : undefined]
+    node.description = [
+      isStartup ? 'startup' : undefined,
+      project.targetFrameworks.join(', '),
+      project.avaloniaVersion ? `Avalonia ${project.avaloniaVersion}` : undefined,
+    ]
       .filter(Boolean)
       .join(' · ');
     node.tooltip = new vscode.MarkdownString(
       `**${project.name}**${isStartup ? ' (startup project)' : ''}\n\n${displayPath(project.uri)}\n\n` +
-        `Root namespace: \`${project.rootNamespace}\`  \nOutput: ${project.isExecutable ? project.outputType ?? 'app' : 'library'}`,
+        `Root namespace: \`${project.rootNamespace}\`  \nOutput: ${project.isExecutable ? (project.outputType ?? 'app') : 'library'}`,
     );
     const icon = project.isExecutable ? PLATFORM_ICONS[platformOf(project.targetFrameworks[0] ?? '')] : 'library';
     node.iconPath = new vscode.ThemeIcon(isStartup ? 'star-full' : icon);
-    node.contextValue = project.isExecutable ? (isStartup ? 'avaloniaProject.startup' : 'avaloniaProject.executable') : 'avaloniaProject.library';
+    node.contextValue = project.isExecutable
+      ? isStartup
+        ? 'avaloniaProject.startup'
+        : 'avaloniaProject.executable'
+      : 'avaloniaProject.library';
     return node;
   }
 
@@ -128,7 +139,10 @@ export class LocalizationTreeProvider extends TreeProvider {
     private readonly localization: LocalizationService,
   ) {
     super();
-    this.disposables.push(projects.onDidChangeProjects(() => this.refresh()), localization.onDidChangeResources(() => this.refresh()));
+    this.disposables.push(
+      projects.onDidChangeProjects(() => this.refresh()),
+      localization.onDidChangeResources(() => this.refresh()),
+    );
   }
 
   protected async roots(): Promise<Node[]> {
@@ -155,7 +169,10 @@ export class LocalizationTreeProvider extends TreeProvider {
           const percent = total === 0 ? 100 : Math.floor(((total - missing) * 100) / total);
           const child = new Node(`${name}: ${percent}%`, vscode.TreeItemCollapsibleState.None);
           child.description = missing > 0 ? `[${missing} missing]` : culture === '' ? 'default' : 'complete';
-          child.iconPath = new vscode.ThemeIcon(missing > 0 ? 'warning' : 'pass', new vscode.ThemeColor(missing > 0 ? 'problemsWarningIcon.foreground' : 'testing.iconPassed'));
+          child.iconPath = new vscode.ThemeIcon(
+            missing > 0 ? 'warning' : 'pass',
+            new vscode.ThemeColor(missing > 0 ? 'problemsWarningIcon.foreground' : 'testing.iconPassed'),
+          );
           child.resourceUri = set.files.find((f) => f.culture === culture)?.uri;
           child.contextValue = 'avaloniaLocalization.culture';
           child.tooltip = child.resourceUri ? displayPath(child.resourceUri) : undefined;

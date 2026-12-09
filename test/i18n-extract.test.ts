@@ -112,7 +112,10 @@ describe('C# extraction', () => {
         switch (x) { case "First case": break; }
         var dict = map.ContainsKey("Some key text");
       }`);
-    assert.deepEqual(result.candidates.map((c) => c.value), []);
+    assert.deepEqual(
+      result.candidates.map((c) => c.value),
+      [],
+    );
   });
 
   it('finds UI assignments, dialogs, notifications and validation messages', () => {

@@ -53,7 +53,10 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       assert.equal(document.languageId, 'axaml');
       await vscode.window.showTextDocument(document);
       await vscode.commands.executeCommand('avalonia.navigation.toggleCodeBehind');
-      assert.ok(vscode.window.activeTextEditor?.document.uri.path.endsWith('/Pages/ButtonsPage.xaml.cs'), vscode.window.activeTextEditor?.document.uri.path);
+      assert.ok(
+        vscode.window.activeTextEditor?.document.uri.path.endsWith('/Pages/ButtonsPage.xaml.cs'),
+        vscode.window.activeTextEditor?.document.uri.path,
+      );
       await vscode.commands.executeCommand('avalonia.navigation.toggleCodeBehind');
       assert.ok(vscode.window.activeTextEditor?.document.uri.path.endsWith('/Pages/ButtonsPage.xaml'));
     },
@@ -91,29 +94,49 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       const document = await waitForLanguage(await vscode.workspace.openTextDocument(uri), 'axaml');
       const text = document.getText();
       const buttonAt = document.positionAt(text.indexOf('<Button ') + 2);
-      const hover = await timed('hover on <Button>', () => vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', uri, buttonAt));
+      const hover = await timed('hover on <Button>', () =>
+        vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', uri, buttonAt),
+      );
       const hoverText = hover.flatMap((h) => h.contents.map((c) => (typeof c === 'string' ? c : 'value' in c ? c.value : ''))).join(' ');
       assert.match(hoverText, /Button/);
 
       // Attribute completions right after `<Button `.
       const attributeAt = document.positionAt(text.indexOf('<Button ') + '<Button '.length);
-      const attributes = await timed('attribute completions', () => vscode.commands.executeCommand<vscode.CompletionList>('vscode.executeCompletionItemProvider', uri, attributeAt));
+      const attributes = await timed('attribute completions', () =>
+        vscode.commands.executeCommand<vscode.CompletionList>('vscode.executeCompletionItemProvider', uri, attributeAt),
+      );
       const labels = attributes.items.map((i) => (typeof i.label === 'string' ? i.label : i.label.label));
       log(`${labels.length} attribute items, e.g. ${labels.slice(0, 8).join(', ')}`);
       assert.ok(labels.includes('Content') && labels.includes('Command'), labels.slice(0, 30).join(', '));
 
       const xClass = document.positionAt(text.indexOf('x:Class="') + 'x:Class="'.length + 5);
-      const definitions = await timed('x:Class definition', () => vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>('vscode.executeDefinitionProvider', uri, xClass));
+      const definitions = await timed('x:Class definition', () =>
+        vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>('vscode.executeDefinitionProvider', uri, xClass),
+      );
       const target = definitions.map((d) => ('targetUri' in d ? d.targetUri : d.uri).path);
-      assert.ok(target.some((p) => p.endsWith('/ButtonsPage.xaml.cs')), target.join(', '));
+      assert.ok(
+        target.some((p) => p.endsWith('/ButtonsPage.xaml.cs')),
+        target.join(', '),
+      );
 
       // A custom control from the catalog's own namespace.
       const main = vscode.Uri.joinPath(root, 'ControlCatalog', 'MainView.xaml');
       const mainDoc = await waitForLanguage(await vscode.workspace.openTextDocument(main), 'axaml');
       const pageTag = mainDoc.getText().search(/<pages:\w+/);
       if (pageTag >= 0) {
-        const pageDefs = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>('vscode.executeDefinitionProvider', main, mainDoc.positionAt(pageTag + 8));
-        log(`definition of ${mainDoc.getText().slice(pageTag, pageTag + 30).split(/\s/)[0]}: ${pageDefs.map((d) => ('targetUri' in d ? d.targetUri : d.uri).path.split('/').pop()).join(', ') || 'none'}`);
+        const pageDefs = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>(
+          'vscode.executeDefinitionProvider',
+          main,
+          mainDoc.positionAt(pageTag + 8),
+        );
+        log(
+          `definition of ${
+            mainDoc
+              .getText()
+              .slice(pageTag, pageTag + 30)
+              .split(/\s/)[0]
+          }: ${pageDefs.map((d) => ('targetUri' in d ? d.targetUri : d.uri).path.split('/').pop()).join(', ') || 'none'}`,
+        );
         assert.ok(pageDefs.length > 0);
       }
     },
@@ -132,7 +155,13 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       }
       const selected = items.filter((i) => i.selected);
       log(`${items.length} candidates (${selected.length} preselected) in ${files.size} files`);
-      log(`busiest: ${[...files].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([f, n]) => `${f} ${n}`).join(', ')}`);
+      log(
+        `busiest: ${[...files]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 6)
+          .map(([f, n]) => `${f} ${n}`)
+          .join(', ')}`,
+      );
       const byLanguage = (language: string, picked: boolean) => items.filter((i) => i.language === language && i.selected === picked);
       for (const [title, list] of [
         ['axaml preselected', byLanguage('axaml', true)],
@@ -144,12 +173,22 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
         log(`--- ${title} (${list.length}), every ${step}th:`);
         for (let i = 0; i < list.length; i += step) {
           const item = list[i];
-          log(`  ${item.fileUri.path.split('/').pop()}:${item.line} [${item.confidence}: ${item.reason}] ${JSON.stringify(item.value).slice(0, 70)} -> ${item.key}${item.supported ? '' : ` (unsupported: ${item.note})`}`);
+          log(
+            `  ${item.fileUri.path.split('/').pop()}:${item.line} [${item.confidence}: ${item.reason}] ${JSON.stringify(item.value).slice(0, 70)} -> ${item.key}${item.supported ? '' : ` (unsupported: ${item.note})`}`,
+          );
         }
       }
 
       // Extract the preselected strings of a few pages and make sure the project still compiles.
-      const slice = new Set(['ButtonsPage.xaml', 'CalendarPage.xaml', 'TextBoxPage.xaml', 'ComboBoxPage.xaml', 'DialogsPage.xaml', 'DialogsPage.xaml.cs', 'MainWindowViewModel.cs']);
+      const slice = new Set([
+        'ButtonsPage.xaml',
+        'CalendarPage.xaml',
+        'TextBoxPage.xaml',
+        'ComboBoxPage.xaml',
+        'DialogsPage.xaml',
+        'DialogsPage.xaml.cs',
+        'MainWindowViewModel.cs',
+      ]);
       const chosen = selected.filter((i) => i.supported && slice.has(i.fileUri.path.split('/').pop()!));
       const keys = new Map(chosen.map((i) => [i.id, i.key]));
       const result = await timed(`apply ${keys.size} extractions`, () => api.extraction.apply(set, items, keys));
@@ -159,11 +198,21 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       // Asynchronously: these tests run in the extension host, which must stay responsive.
       const { execFile } = await import('node:child_process');
       const build = await new Promise<{ status: number; stdout: string; stderr: string }>((resolve) =>
-        execFile('dotnet', ['build', 'ControlCatalog.Desktop', '-nologo', '-v', 'q', '-clp:NoSummary'], { cwd: root.fsPath, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) =>
-          resolve({ status: error ? 1 : 0, stdout, stderr }),
+        execFile(
+          'dotnet',
+          ['build', 'ControlCatalog.Desktop', '-nologo', '-v', 'q', '-clp:NoSummary'],
+          { cwd: root.fsPath, maxBuffer: 64 * 1024 * 1024 },
+          (error, stdout, stderr) => resolve({ status: error ? 1 : 0, stdout, stderr }),
         ),
       );
-      const errors = [...new Set(`${build.stdout}${build.stderr}`.split(/\r?\n/).filter((l) => /error/i.test(l)).map((l) => l.replace(/\s*\[[^\]]+\.csproj\]$/, '').replace(/^.*[\\/]ws[\\/]/, '')))];
+      const errors = [
+        ...new Set(
+          `${build.stdout}${build.stderr}`
+            .split(/\r?\n/)
+            .filter((l) => /error/i.test(l))
+            .map((l) => l.replace(/\s*\[[^\]]+\.csproj\]$/, '').replace(/^.*[\\/]ws[\\/]/, '')),
+        ),
+      ];
       assert.equal(build.status, 0, errors.slice(0, 15).join('\n'));
       log('dotnet build after extraction succeeded');
     },
@@ -189,7 +238,10 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
           const overall = setTimeout(finish, timeoutMs);
           const subscription = api.preview.onDidChangeState((change) => {
             if (process.env.AVALONIA_IT_TRACE && change.kind !== 'frame') log(`[event] ${JSON.stringify(change).slice(0, 400)}`);
-            if ((change.kind === 'frame' && change.width > 100) || (change.kind === 'problem' && change.problem && change.problem.kind !== 'warning')) {
+            if (
+              (change.kind === 'frame' && change.width > 100) ||
+              (change.kind === 'problem' && change.problem && change.problem.kind !== 'warning')
+            ) {
               last = change;
               clearTimeout(quiet);
               quiet = setTimeout(finish, quietMs);
@@ -209,7 +261,11 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
       ] as const;
       const problems: string[] = [];
       // AVALONIA_IT_PAGES: comma-separated workspace-relative files (default: ControlCatalog pages).
-      const pages = process.env.AVALONIA_IT_PAGES?.split(',') ?? ['ControlCatalog/MainWindow.xaml', 'ControlCatalog/Pages/ButtonsPage.xaml', 'ControlCatalog/Pages/CompositionPage.axaml'];
+      const pages = process.env.AVALONIA_IT_PAGES?.split(',') ?? [
+        'ControlCatalog/MainWindow.xaml',
+        'ControlCatalog/Pages/ButtonsPage.xaml',
+        'ControlCatalog/Pages/CompositionPage.axaml',
+      ];
       for (const page of pages) {
         await api.preview.applySettings({ theme: 'Default', themeFamily: 'Fluent', culture: '', device: 'design', inspector: false });
         const opened = settle(300_000);
@@ -226,7 +282,9 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
           await api.preview.applySettings({ culture: '', device: 'design', inspector: false, ...settings });
           const change = await settled;
           if (change?.kind !== 'frame') {
-            problems.push(`${page} ${name}: ${change?.kind === 'problem' ? `${change.problem?.title} ${change.problem?.message ?? ''}`.slice(0, 200) : 'no frame'}`);
+            problems.push(
+              `${page} ${name}: ${change?.kind === 'problem' ? `${change.problem?.title} ${change.problem?.message ?? ''}`.slice(0, 200) : 'no frame'}`,
+            );
             continue;
           }
           const frame = (change as Frame).frame;
@@ -236,7 +294,11 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
             savePng(frame, `${snapshots}/${page.split('/').pop()}-${name}.png`);
           }
         }
-        log(`${page}: ${Object.entries(stats).map(([k, v]) => `${k} ${v.brightness}`).join(', ')}`);
+        log(
+          `${page}: ${Object.entries(stats)
+            .map(([k, v]) => `${k} ${v.brightness}`)
+            .join(', ')}`,
+        );
         const light = stats['Fluent-Light']?.brightness;
         const dark = stats['Fluent-Dark']?.brightness;
         if (light !== undefined && dark !== undefined && light - dark < 60) {
@@ -246,7 +308,11 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
         if (stats['Simple-Light'] && simpleDark !== undefined && stats['Simple-Light'].brightness - simpleDark < 60) {
           problems.push(`${page}: Simple Light and Simple Dark look alike`);
         }
-        if (frames['HighContrast-Default'] && frames['Fluent-Dark'] && differingPixels(frames['HighContrast-Default'], frames['Fluent-Dark']) < 0.001) {
+        if (
+          frames['HighContrast-Default'] &&
+          frames['Fluent-Dark'] &&
+          differingPixels(frames['HighContrast-Default'], frames['Fluent-Dark']) < 0.001
+        ) {
           problems.push(`${page}: High contrast looks like plain Dark`);
         }
       }
@@ -259,7 +325,8 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
     'live preview of many catalog pages, themes and families',
     async (api, root) => {
       type Change = Parameters<Parameters<typeof api.preview.onDidChangeState>[0]>[0];
-      const isOutcome = (c: Change) => (c.kind === 'frame' && c.width > 100) || (c.kind === 'problem' && !!c.problem && c.problem.kind !== 'warning');
+      const isOutcome = (c: Change) =>
+        (c.kind === 'frame' && c.width > 100) || (c.kind === 'problem' && !!c.problem && c.problem.kind !== 'warning');
       // The final state after a change: the last frame/problem once the preview has been quiet for a moment
       // (a document switch can still deliver the previous document's last frame or error first).
       const settle = (timeoutMs: number, quietMs = 2500) =>
@@ -325,7 +392,9 @@ const tests: [string, (api: AvaloniaServices, root: vscode.Uri) => Promise<void>
 
       // Theme variants and families on a ContentPage root and on a TabbedPage root (never wrapped).
       for (const page of ['Pages/ButtonsPage.xaml', 'Pages/CompositionPage.axaml']) {
-        await vscode.window.showTextDocument(vscode.Uri.joinPath(root, 'ControlCatalog', ...page.split('/')), { viewColumn: vscode.ViewColumn.One });
+        await vscode.window.showTextDocument(vscode.Uri.joinPath(root, 'ControlCatalog', ...page.split('/')), {
+          viewColumn: vscode.ViewColumn.One,
+        });
         await vscode.commands.executeCommand('avalonia.preview.openToSide');
         await settle(60_000);
         for (const settings of [
@@ -368,7 +437,7 @@ export async function run(): Promise<void> {
       await test(api, root);
       print(`  ✔ ${name}`);
     } catch (error) {
-      print(`  ✖ ${name}\n    ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+      print(`  ✖ ${name}\n    ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
       failures.push(name);
     }
   }

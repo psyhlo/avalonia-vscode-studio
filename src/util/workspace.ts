@@ -82,7 +82,10 @@ export function relativeUriPath(from: vscode.Uri, to: vscode.Uri): string | unde
 
 /** Workspace-relative path for display. */
 export function displayPath(uri: vscode.Uri): string {
-  return vscode.workspace.asRelativePath(uri, vscode.workspace.workspaceFolders !== undefined && vscode.workspace.workspaceFolders.length > 1);
+  return vscode.workspace.asRelativePath(
+    uri,
+    vscode.workspace.workspaceFolders !== undefined && vscode.workspace.workspaceFolders.length > 1,
+  );
 }
 
 /** Returns false (and tells the user why) when the workspace is not trusted. */

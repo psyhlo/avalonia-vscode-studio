@@ -57,7 +57,11 @@ export function findThemeDefinitions(text: string): ThemeDefinition[] {
     const local = localName(token.name);
     if (local === 'ControlTheme') {
       const target = token.attributes.find((a) => a.name === 'TargetType');
-      const value = target ? decodeXmlEntities(target.rawValue).replace(/^\{x:Type\s+|\}$/g, '').trim() : '';
+      const value = target
+        ? decodeXmlEntities(target.rawValue)
+            .replace(/^\{x:Type\s+|\}$/g, '')
+            .trim()
+        : '';
       const match = /^(\w+):(\w+)$/.exec(value);
       if (match) {
         const key = token.attributes.find((a) => localName(a.name) === 'Key' && a.name.includes(':'));
@@ -84,7 +88,9 @@ export function isIncludedBy(appText: string, relativePath: string): boolean {
   const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
   const stripped = appText.replace(/<!--[\s\S]*?-->/g, '');
   for (const match of stripped.matchAll(/\bSource\s*=\s*(["'])([^"']+)\1/g)) {
-    const source = decodeXmlEntities(match[2]).replace(/^avares:\/\/[^/]+\//, '').replace(/^\/+/, '');
+    const source = decodeXmlEntities(match[2])
+      .replace(/^avares:\/\/[^/]+\//, '')
+      .replace(/^\/+/, '');
     if (source === normalized || normalized.endsWith(`/${source}`) || source.endsWith(`/${normalized}`)) {
       return true;
     }
@@ -93,7 +99,12 @@ export function isIncludedBy(appText: string, relativePath: string): boolean {
 }
 
 /** Edits that insert `<prefix:Name />` at `offset`, declaring the xmlns on the root when needed. */
-export function insertControlEdits(text: string, offset: number, control: { name: string; namespace: string }, preferredPrefix = 'local'): { edits: TextEdit[]; prefix: string } {
+export function insertControlEdits(
+  text: string,
+  offset: number,
+  control: { name: string; namespace: string },
+  preferredPrefix = 'local',
+): { edits: TextEdit[]; prefix: string } {
   const xmlns = ensureXmlns(text, preferredPrefix, control.namespace);
   const edits: TextEdit[] = [{ start: offset, end: offset, newText: `<${xmlns.prefix}:${control.name} />` }];
   if (xmlns.edit) {
