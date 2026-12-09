@@ -5,6 +5,15 @@ All notable changes to **Avalonia Studio for VS Code** are documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-09
+
+### Added
+
+- **Automated Release & Maintenance Workflows**: Added `.github/workflows/release.yml` (automated VSIX packaging, GitHub Release publishing, and optional VS Code Marketplace / Open VSX publishing), `.github/workflows/integration.yml` (VS Code integration tests under `xvfb-run` with `.NET 10 SDK`), and `.github/workflows/update-schema.yml` (`npm run schema:gen`).
+- **Host-Adapter Unit Tests**: Extracted pure `KeyedAsyncMutex` (`src/util/asyncMutex.ts`), `validateSettingValue()` (`src/ui/settingsProtocol.ts`), and `sanitizePreviewSettings()` (`src/preview/previewProtocol.ts`) with 7 new unit tests in `test/host-adapters.test.ts` (**170/170** unit tests passing).
+- **Formatting & Cross-OS Parity**: Added Prettier (`.prettierrc.json`, `npm run format`, `npm run format:check`), `.editorconfig`, LF checkout enforcement in `.gitattributes`, and expanded CI to `ubuntu-latest` (Node 22 & 24) and `windows-latest` (Node 22).
+- **Visual Showcase**: Added extension icon (`media/icon.png`), UI screenshots, and an animated showcase GIF (`docs/images/demo.gif`) in `README.md`.
+
 ## [0.2.0] - 2026-12-09
 
 ### Security

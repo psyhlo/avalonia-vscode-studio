@@ -109,7 +109,7 @@ Developing cross-platform Avalonia UI apps in VS Code shouldn't require juggling
 1. Download the latest `avalonia-studio-*.vsix` from the [Releases page](https://github.com/psyhlo/avalonia-vscode-studio/releases/latest).
 2. Install via the VS Code CLI:
    ```sh
-   code --install-extension avalonia-studio-0.2.0.vsix
+   code --install-extension avalonia-studio-0.2.1.vsix
    ```
    Or in VS Code: open the **Extensions** view (`Ctrl+Shift+X`) → **`...` menu** → **Install from VSIX…**.
 
@@ -120,7 +120,7 @@ git clone https://github.com/psyhlo/avalonia-vscode-studio.git
 cd avalonia-vscode-studio
 npm ci
 npm run vsix
-code --install-extension avalonia-studio-0.2.0.vsix
+code --install-extension avalonia-studio-0.2.1.vsix
 ```
 
 ---
