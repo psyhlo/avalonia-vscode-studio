@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-release:
+    name: Package VSIX & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify types, lint, and unit tests
+        run: |
+          npm run check-types
+          npm run lint
+          npm test
+          npm audit --audit-level=moderate
+
+      - name: Package VSIX
+        run: npm run vsix
+
+      - name: Upload VSIX build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: avalonia-studio-vsix
+          path: avalonia-studio-*.vsix
+          if-no-files-found: error
+
+      - name: Create or update GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VSIX=$(ls avalonia-studio-*.vsix | head -n 1)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$VSIX" --clobber
+          else
+            gh release create "$TAG" "$VSIX" \
+              --title "Avalonia Studio ${TAG}" \
+              --generate-notes
+          fi
+
+      - name: Publish to VS Code Marketplace (if VSCE_PAT is configured)
+        if: startsWith(github.ref, 'refs/tags/v') && secrets.VSCE_PAT != ''
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx @vscode/vsce publish --packagePath avalonia-studio-*.vsix
+
+      - name: Publish to Open VSX Registry (if OVSX_PAT is configured)
+        if: startsWith(github.ref, 'refs/tags/v') && secrets.OVSX_PAT != ''
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx ovsx publish avalonia-studio-*.vsix
