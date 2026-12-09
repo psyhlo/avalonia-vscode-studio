@@ -1043,7 +1043,7 @@
     "package": "npm run check-types && node esbuild.mjs --production",
     "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.webview.json",
     "lint": "eslint src test",
-    "test": "node esbuild.mjs --tests && node --test out/test",
+    "test": "node esbuild.mjs --tests && node test/run-unit.mjs",
     "test:integration": "npm run compile && node esbuild.mjs --integration && node test/integration/runTest.mjs",
     "vsix": "vsce package"
   },
