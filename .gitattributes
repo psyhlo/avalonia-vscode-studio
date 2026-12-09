@@ -1,8 +1,9 @@
-# Normalize line endings in the repository.
-* text=auto
+# Normalize line endings to LF across all platforms (matches .editorconfig and Prettier).
+* text=auto eol=lf
 
 # Fixtures are unmodified dotnet new output (CRLF, BOMs); tests depend on the exact bytes.
 test/fixtures/** -text
 
 *.png binary
+*.gif binary
 *.ico binary
