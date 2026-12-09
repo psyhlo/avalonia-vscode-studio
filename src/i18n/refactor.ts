@@ -70,23 +70,26 @@ function alignmentColumn(text: string, offset: number): number {
 
 /** Ensures `using <namespace>;` in a C# file unless the file is already inside that namespace. */
 export function ensureUsing(text: string, namespace: string): TextEdit | undefined {
-  const escaped = namespace.replace(/\./g, '\\.');
+  const escaped = namespace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (new RegExp(`^\\s*(global\\s+)?using\\s+${escaped}\\s*;`, 'm').test(text)) {
     return undefined;
   }
-  const fileNamespace = /^\s*namespace\s+([\w.]+)/m.exec(text)?.[1];
+  const namespaceMatch = /^\s*namespace\s+([\w.]+)/m.exec(text);
+  const fileNamespace = namespaceMatch?.[1];
   if (fileNamespace && (fileNamespace === namespace || fileNamespace.startsWith(`${namespace}.`))) {
     return undefined;
   }
   const eol = /\r?\n/.exec(text)?.[0] ?? '\n';
-  const usingLines = [...text.matchAll(/^[ \t]*using\s+(static\s+)?[\w.]+\s*(=\s*[\w.<>]+\s*)?;[ \t]*\r?\n/gm)];
-  const lastUsing = usingLines.filter((m) => fileNamespace === undefined || m.index! < text.indexOf(`namespace ${fileNamespace}`)).pop();
+  const usingLines = [
+    ...text.matchAll(/^[ \t]*(?:global\s+)?using\s+(static\s+)?[\w.]+\s*(=\s*[\w.<>]+\s*)?;[ \t]*(?:\/\/[^\r\n]*)?\r?\n/gm),
+  ];
+  const lastUsing = usingLines.filter((m) => namespaceMatch === null || m.index! < namespaceMatch.index).pop();
   if (lastUsing) {
     const at = lastUsing.index! + lastUsing[0].length;
     return { start: at, end: at, newText: `using ${namespace};${eol}` };
   }
   // No usings: put it at the top, after a leading BOM, comments or `#nullable`.
-  const header = /^(﻿)?((\s*(\/\/[^\n]*|#[^\n]*)\r?\n)*)/.exec(text);
+  const header = /^(\uFEFF)?((\s*(\/\/[^\n]*|#[^\n]*)\r?\n)*)/.exec(text);
   const at = header ? header[0].length : 0;
   return { start: at, end: at, newText: `using ${namespace};${eol}${eol}` };
 }
@@ -185,24 +188,102 @@ export interface Usage {
   readonly end: number;
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function maskXmlComments(text: string): string {
+  return text.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\r\n]/g, ' '));
+}
+
+function maskCSharpComments(text: string): string {
+  const out: string[] = [];
+  let i = 0;
+  const len = text.length;
+  while (i < len) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (ch === '/' && next === '/') {
+      while (i < len && text[i] !== '\n' && text[i] !== '\r') {
+        out.push(' ');
+        i++;
+      }
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      out.push(' ', ' ');
+      i += 2;
+      while (i < len) {
+        if (text[i] === '*' && text[i + 1] === '/') {
+          out.push(' ', ' ');
+          i += 2;
+          break;
+        }
+        out.push(text[i] === '\n' || text[i] === '\r' ? text[i] : ' ');
+        i++;
+      }
+      continue;
+    }
+    if (ch === '@' && next === '"') {
+      const start = i;
+      i += 2;
+      while (i < len) {
+        if (text[i] === '"') {
+          if (text[i + 1] === '"') {
+            i += 2;
+            continue;
+          }
+          i++;
+          break;
+        }
+        i++;
+      }
+      out.push(text.slice(start, i));
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const start = i;
+      const quote = ch;
+      i++;
+      while (i < len && text[i] !== '\n') {
+        if (text[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (text[i] === quote) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      out.push(text.slice(start, i));
+      continue;
+    }
+    out.push(ch);
+    i++;
+  }
+  return out.join('');
+}
+
 /** Finds references to resource keys in AXAML or C# text. */
 export function findUsages(text: string, language: 'axaml' | 'csharp', target: LocalizationTarget): Usage[] {
   const usages: Usage[] = [];
-  const cls = target.className.replace(/[.$]/g, '\\$&');
-  const localizer = target.localizerClass.replace(/[.$]/g, '\\$&');
+  const searchable = language === 'axaml' ? maskXmlComments(text) : maskCSharpComments(text);
+  const cls = escapeRegex(target.className);
+  const localizer = escapeRegex(target.localizerClass);
   const patterns: RegExp[] =
     language === 'axaml'
       ? [
-          new RegExp(`\\{x:Static\\s+[\\w]+:${cls}\\.(\\w+)\\s*\\}`, 'g'),
-          /\{(?:DynamicResource|StaticResource)\s+(?:ResourceKey\s*=\s*)?([\w.]+)\s*\}/g,
+          new RegExp(`\\{x:Static\\s+[\\w]+:${cls}\\.([\\p{L}\\p{N}_]+)\\s*\\}`, 'gu'),
+          /\{(?:DynamicResource|StaticResource)\s+(?:ResourceKey\s*=\s*)?([\p{L}\p{N}_.]+)\s*\}/gu,
         ]
       : [
-          new RegExp(`\\b${cls}\\.(\\w+)\\b(?!\\s*\\()`, 'g'),
-          new RegExp(`\\b${localizer}\\.Get\\(\\s*"([^"]+)"`, 'g'),
+          new RegExp(`(?<![\\p{L}\\p{N}_])${cls}\\.([\\p{L}\\p{N}_]+)(?![\\p{L}\\p{N}_]|\\s*\\()`, 'gu'),
+          new RegExp(`(?<![\\p{L}\\p{N}_])${localizer}\\.Get\\(\\s*"([^"]+)"`, 'gu'),
           /\b(?:FindResource|TryFindResource|TryGetResource|GetString)\(\s*"([^"]+)"/g,
         ];
   for (const pattern of patterns) {
-    for (const match of text.matchAll(pattern)) {
+    for (const match of searchable.matchAll(pattern)) {
       const keyOffset = match.index! + match[0].lastIndexOf(match[1]);
       usages.push({ key: match[1], start: keyOffset, end: keyOffset + match[1].length });
     }

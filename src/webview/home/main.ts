@@ -38,17 +38,15 @@ const HOST_BADGES: Record<HomeState['host']['status'], { label: string; icon: st
 const run = (command: string) => send({ type: 'command', command });
 
 function actionButton(action: Action, variant: 'tile' | 'row' = 'tile'): HTMLElement {
-  const pending = state?.pending.includes(action.command) ?? false;
   const needsProject = action.requiresProject && !state?.hasProject;
   const needsTrust = action.requiresTrust && !state?.trusted;
   const disabled = needsProject || needsTrust;
   const title = needsTrust ? 'Requires a trusted workspace' : needsProject ? 'Open or create an Avalonia project first' : action.title ?? action.label;
   return h(
     'button',
-    { class: `action ${variant} ${pending ? 'pending' : ''}`, title, disabled, onclick: () => run(action.command) },
+    { class: `action ${variant}`, title, disabled, onclick: () => run(action.command) },
     icon(action.icon),
     h('span', { class: 'label' }, action.label),
-    pending ? h('span', { class: 'soon' }, 'soon') : null,
   );
 }
 
@@ -192,7 +190,7 @@ function renderLocalization(s: HomeState): HTMLElement {
                 {
                   class: `culture ${culture.missing > 0 ? 'has-missing' : ''}`,
                   title: culture.missing > 0 ? `${culture.missing} missing translation(s): open in Translation Studio` : 'Complete',
-                  onclick: () => run(`avalonia.i18n.openTranslationManager?culture=${encodeURIComponent(culture.name)}`),
+                  onclick: () => run(`avalonia.i18n.openTranslationManager?culture=${encodeURIComponent(culture.code)}`),
                 },
                 h('span', null, culture.name),
                 culture.missing > 0 ? h('span', { class: 'missing' }, String(culture.missing)) : icon('check'),

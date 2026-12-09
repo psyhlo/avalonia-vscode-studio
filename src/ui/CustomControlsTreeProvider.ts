@@ -97,7 +97,7 @@ export class CustomControlsTreeProvider implements vscode.TreeDataProvider<Contr
 
   private controlNode(control: CustomControl): ControlNode {
     const node = new ControlNode(control.name, vscode.TreeItemCollapsibleState.Collapsed, () => this.details(control), control);
-    node.id = `control:${control.fullName}`;
+    node.id = `control:${control.uri.toString()}:${control.fullName}`;
     node.resourceUri = control.uri;
     const issues: string[] = [];
     if (control.missingTheme) issues.push('no ControlTheme');

@@ -35,6 +35,7 @@ export class TranslationStudioPanel implements vscode.Disposable {
   private ready = false;
   private pendingShow: HostToStudio | undefined;
   private pendingScan: vscode.Uri | 'project' | undefined;
+  private disposed = false;
 
   static async show(
     extensionUri: vscode.Uri,
@@ -74,12 +75,19 @@ export class TranslationStudioPanel implements vscode.Disposable {
   }
 
   dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
     TranslationStudioPanel.current = undefined;
     vscode.Disposable.from(...this.disposables).dispose();
     this.panel.dispose();
   }
 
   private post(message: HostToStudio): void {
+    if (this.disposed) {
+      return;
+    }
     if (this.ready) {
       void this.panel.webview.postMessage(message);
     } else if (message.type === 'show') {
@@ -200,8 +208,17 @@ export class TranslationStudioPanel implements vscode.Disposable {
           await this.addLanguage();
           return;
         case 'openLocation': {
-          const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(message.uri));
-          const position = new vscode.Position(Math.max(0, message.line), 0);
+          if (typeof message.uri !== 'string') {
+            return;
+          }
+          const uri = vscode.Uri.parse(message.uri);
+          if (uri.scheme !== 'file' || !vscode.workspace.getWorkspaceFolder(uri)) {
+            this.services.logger.warn(`Translation Studio refused to open URI outside workspace: ${message.uri}`);
+            return;
+          }
+          const document = await vscode.workspace.openTextDocument(uri);
+          const line = Number.isFinite(message.line) ? Math.max(0, Math.trunc(message.line)) : 0;
+          const position = new vscode.Position(line, 0);
           await vscode.window.showTextDocument(document, { selection: new vscode.Range(position, position), viewColumn: vscode.ViewColumn.Beside });
           return;
         }

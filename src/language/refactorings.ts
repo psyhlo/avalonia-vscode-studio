@@ -125,17 +125,13 @@ export function extractToUserControl(text: string, selection: ElementSelection, 
   const root = tokens.find((t): t is XmlStartTag => t.type === 'startTag');
   const rootInfo = parseAxamlRoot(text);
 
-  // Source: replace the fragment, then make sure the prefix for the new control exists.
-  const withReference = applyEdits(text, [{ start: selection.start, end: selection.end, newText: `<${options.prefix}:${options.className} />` }]);
-  const xmlns = ensureXmlns(withReference, options.prefix, options.namespace);
-  let sourceText = withReference;
-  if (xmlns.prefix !== options.prefix) {
-    sourceText = sourceText.replace(`<${options.prefix}:${options.className} />`, `<${xmlns.prefix}:${options.className} />`);
+  // Source: resolve the xmlns prefix first, then apply the xmlns declaration and replacement together.
+  const xmlns = ensureXmlns(text, options.prefix, options.namespace);
+  const sourceEdits: TextEdit[] = [{ start: selection.start, end: selection.end, newText: `<${xmlns.prefix}:${options.className} />` }];
+  if (xmlns.edit) {
+    sourceEdits.push(xmlns.edit);
   }
-  const xmlnsEdit = xmlns.edit && xmlns.prefix === options.prefix ? xmlns.edit : xmlns.edit ? ensureXmlns(sourceText, xmlns.prefix, options.namespace).edit : undefined;
-  if (xmlnsEdit) {
-    sourceText = applyEdits(sourceText, [xmlnsEdit]);
-  }
+  const sourceText = applyEdits(text, sourceEdits);
 
   // New control: copy namespace declarations and design-time settings from the source root.
   const pad = ' '.repeat('<UserControl '.length);
@@ -191,7 +187,8 @@ export function wireViewModel(text: string, viewModel: { name: string; namespace
     const at = root.end - (root.selfClosing ? 2 : 1);
     edits.push({ start: at, end: at, newText: ` ${xPrefix}:DataType="${prefix}:${viewModel.name}"` });
   }
-  if (!/<Design\.DataContext\b/.test(result) && !root.selfClosing) {
+  const withoutComments = result.replace(/<!--[\s\S]*?-->/g, '');
+  if (!/<Design\.DataContext\b/.test(withoutComments) && !root.selfClosing) {
     const rootIndent = lineIndent(result, root.start);
     const childIndent = rootIndent + unit;
     edits.push({

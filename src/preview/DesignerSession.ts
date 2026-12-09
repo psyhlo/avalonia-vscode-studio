@@ -55,6 +55,7 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
   private process: ChildProcess | undefined;
   private output: string[] = [];
   private disposed = false;
+  private cancelStart: (() => void) | undefined;
   private readonly dpi: number;
 
   constructor(private readonly options: DesignerLaunchOptions) {
@@ -73,26 +74,34 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
 
   /** Launches the host and waits until it has connected and started a designer session. */
   start(): Promise<void> {
+    if (this.disposed) {
+      return Promise.reject(new Error('Designer session has been disposed.'));
+    }
     return new Promise((resolve, reject) => {
       let settled = false;
-      const fail = (error: Error) => {
-        if (!settled) {
-          settled = true;
-          this.dispose();
-          reject(error);
-        }
-      };
       const timer = setTimeout(
         () => fail(new Error(`The previewer did not start within ${(this.options.startTimeoutMs ?? 60_000) / 1000}s.\n${this.recentOutput}`)),
         this.options.startTimeoutMs ?? 60_000,
       );
+      const fail = (error: Error) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          this.cancelStart = undefined;
+          this.dispose();
+          reject(error);
+        }
+      };
+      this.cancelStart = () => fail(new Error('Designer session was disposed before starting.'));
 
       const server = net.createServer((socket) => {
-        if (this.socket) {
+        if (this.disposed || this.socket) {
           socket.destroy();
           return;
         }
         this.socket = socket;
+        // Stop accepting further local connections once the designer host has connected.
+        server.close();
         socket.setNoDelay(true);
         const reader = new MessageReader();
         socket.on('data', (chunk) => {
@@ -113,6 +122,7 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
                 if (!settled) {
                   settled = true;
                   clearTimeout(timer);
+                  this.cancelStart = undefined;
                   resolve();
                 }
                 break;
@@ -141,11 +151,22 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
         socket.on('error', (error) => this.emit('log', `Socket error: ${error.message}\n`));
         socket.on('close', () => {
           this.socket = undefined;
+          if (!this.disposed) {
+            if (!settled) {
+              fail(new Error(`The designer connection closed before starting.\n${this.recentOutput}`));
+            } else if (this.process && this.process.exitCode === null && this.process.signalCode === null) {
+              this.process.kill();
+            }
+          }
         });
       });
       this.server = server;
       server.on('error', (error) => fail(error));
       server.listen(this.options.port ?? 0, '127.0.0.1', () => {
+        if (this.disposed) {
+          server.close();
+          return;
+        }
         const address = server.address() as net.AddressInfo;
         const args = [
           'exec',
@@ -212,16 +233,25 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
   /** Disposes and resolves once the host process has exited (so its files are no longer locked). */
   async disposeAndWait(timeoutMs = 5000): Promise<void> {
     const child = this.process;
-    const exited =
-      child && child.exitCode === null
-        ? new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, timeoutMs);
-            child.once('exit', () => {
-              clearTimeout(timer);
-              resolve();
-            });
-          })
-        : Promise.resolve();
+    const isAlive = (c: ChildProcess | undefined): c is ChildProcess => !!c && c.exitCode === null && c.signalCode === null;
+    const exited = isAlive(child)
+      ? new Promise<void>((resolve) => {
+          const timer = setTimeout(() => {
+            if (isAlive(child)) {
+              try {
+                child.kill('SIGKILL');
+              } catch {
+                // Process already exited.
+              }
+            }
+            resolve();
+          }, timeoutMs);
+          child.once('exit', () => {
+            clearTimeout(timer);
+            resolve();
+          });
+        })
+      : Promise.resolve();
     this.dispose();
     await exited;
   }
@@ -231,9 +261,12 @@ export class DesignerSession extends EventEmitter<DesignerSessionEvents> {
       return;
     }
     this.disposed = true;
+    const cancel = this.cancelStart;
+    this.cancelStart = undefined;
+    cancel?.();
     this.socket?.destroy();
     this.server?.close();
-    if (this.process && this.process.exitCode === null) {
+    if (this.process && this.process.exitCode === null && this.process.signalCode === null) {
       this.process.kill();
     }
     this.removeAllListeners();

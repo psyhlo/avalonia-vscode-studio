@@ -184,6 +184,10 @@ export class ItemGenerator {
    * (ViewModels folder, ViewModelBase, MVVM toolkit). Used by "Generate ViewModel Stub".
    */
   async ensureViewModel(project: AvaloniaProject, viewUri: vscode.Uri, viewName: string): Promise<{ className: string; namespace: string; uri: vscode.Uri; created: boolean }> {
+    const nameError = validateTypeName(viewName);
+    if (nameError) {
+      throw new Error(`Invalid view name '${viewName}': ${nameError}`);
+    }
     const viewFolder = vscode.Uri.joinPath(viewUri, '..');
     const className = viewModelNameFor(viewName);
     const folder = await this.viewModelFolder(project, viewFolder);
@@ -208,13 +212,21 @@ export class ItemGenerator {
 
   /** Writes `Name.axaml` (given markup) and its code-behind into `folder`. Used by "Extract to UserControl". */
   async writeUserControl(project: AvaloniaProject, folder: vscode.Uri, className: string, namespace: string, markup: string): Promise<vscode.Uri> {
+    const nameError = validateTypeName(className);
+    if (nameError) {
+      throw new Error(`Invalid UserControl name '${className}': ${nameError}`);
+    }
     const eol = await this.preferredEol(project, folder);
-    const [, code] = generateItem('userControl', {
+    const files = generateItem('userControl', {
       className,
       namespace,
       avaloniaMajor: majorVersion(project.avaloniaVersion) ?? 11,
       fileScopedNamespace: this.useFileScopedNamespaces(project, folder),
     });
+    const code = files.find((f) => f.role === 'code');
+    if (!code) {
+      throw new Error('Could not generate UserControl code-behind.');
+    }
     const markupUri = vscode.Uri.joinPath(folder, `${className}.axaml`);
     for (const uri of [markupUri, vscode.Uri.joinPath(folder, code.fileName)]) {
       if (await exists(uri)) {

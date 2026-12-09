@@ -9,13 +9,31 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getS
 const vscode = acquireVsCodeApi();
 const send = (message: StudioToHost) => vscode.postMessage(message);
 const root = document.getElementById('app')!;
-const LOGO_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-  '<path d="M12 2.5 20.5 7.25v9.5L12 21.5 3.5 16.75v-9.5z"/><path d="M8.25 16.5 12 7.25l3.75 9.25"/><path d="M9.6 13.25h4.8"/></svg>';
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const LOGO_PATHS = [
+  'M12 2.5 20.5 7.25v9.5L12 21.5 3.5 16.75v-9.5z',
+  'M8.25 16.5 12 7.25l3.75 9.25',
+  'M9.6 13.25h4.8',
+];
 
 function logo(): HTMLElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '22');
+  svg.setAttribute('height', '22');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.6');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of LOGO_PATHS) {
+    const pathEl = document.createElementNS(SVG_NS, 'path');
+    pathEl.setAttribute('d', d);
+    svg.appendChild(pathEl);
+  }
   const span = h('span', { class: 'logo' });
-  span.innerHTML = LOGO_SVG;
+  span.appendChild(svg);
   return span;
 }
 
@@ -494,14 +512,15 @@ function startEdit(cell: HTMLElement, row: StudioRow, culture: string): void {
     done = true;
     editing = false;
     const value = textarea.value;
-    if (commit && value !== original) {
-      // Optimistic update so the grid does not flicker back to the old value.
-      (row.values as Record<string, string>)[culture] = value;
-      send({ type: 'setValue', key: row.key, culture, value });
-    }
     if (deferredState) {
       state = deferredState;
       deferredState = undefined;
+    }
+    if (commit && value !== original) {
+      // Optimistic update so the grid does not flicker back to the old value, even when deferredState arrived.
+      const currentRow = state?.rows.find((r) => r.key === row.key) ?? row;
+      (currentRow.values as Record<string, string>)[culture] = value;
+      send({ type: 'setValue', key: row.key, culture, value });
     }
     renderGridOnly();
   };

@@ -125,7 +125,8 @@ const DISPLAY_NAMED_ARGS = new Set(['Name', 'ShortName', 'Description', 'Prompt'
 const STATEMENT_KEYWORDS = new Set(['if', 'while', 'for', 'foreach', 'switch', 'using', 'lock', 'catch', 'return', 'when', 'fixed']);
 
 function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+  const collapsed = pattern.replace(/\*+/g, '*');
+  const escaped = collapsed.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
   return new RegExp(`^${escaped}$`);
 }
 
@@ -192,12 +193,23 @@ function analyze(tokens: Token[]): Analysis {
       case ')':
       case ']':
       case '}': {
-        const opener = brackets.pop();
-        if (token.text === ']' && opener !== undefined && attributeOpeners.has(opener)) {
-          closesAttribute.add(i);
+        const expected = token.text === ')' ? '(' : token.text === ']' ? '[' : '{';
+        let matchPos = brackets.length - 1;
+        while (matchPos >= 0 && tokens[brackets[matchPos]].text !== expected) {
+          matchPos--;
         }
-        if (token.text === '}' && classStack.length > 0 && classStack[classStack.length - 1].braceIndex === opener) {
-          classStack.pop();
+        if (matchPos < 0) {
+          break;
+        }
+        const opener = brackets[matchPos];
+        for (let k = brackets.length - 1; k >= matchPos; k--) {
+          const popped = brackets.pop()!;
+          if (classStack.length > 0 && classStack[classStack.length - 1].braceIndex === popped) {
+            classStack.pop();
+          }
+        }
+        if (token.text === ']' && attributeOpeners.has(opener)) {
+          closesAttribute.add(i);
         }
         break;
       }
@@ -466,7 +478,18 @@ function classify(
   }
 
   if (statement[0]?.text === 'throw') {
-    const thrown = statement[1]?.text === 'new' ? statement[2]?.text : undefined;
+    let thrown: string | undefined;
+    if (statement[1]?.text === 'new') {
+      let k = 2;
+      while (k < statement.length && statement[k].kind === 'identifier') {
+        thrown = statement[k].text;
+        if (statement[k + 1]?.text === '.' || statement[k + 1]?.text === '::') {
+          k += 2;
+          continue;
+        }
+        break;
+      }
+    }
     if (!thrown || !UI_EXCEPTIONS.has(thrown)) {
       return exclude('exception message');
     }

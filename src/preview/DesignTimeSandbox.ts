@@ -63,7 +63,7 @@ export function usedTypes(xaml: string): Set<string> {
 }
 
 function attributeText(attr: XmlAttribute): string {
-  return `${attr.name}="${attr.rawValue}"`;
+  return `${attr.name}="${escapeXmlAttribute(decodeXmlEntities(attr.rawValue))}"`;
 }
 
 /** Short `Name=value` list of the attributes worth showing on a wireframe or tooltip. */
@@ -202,6 +202,9 @@ export function applySandbox(xaml: string, options: SandboxOptions): string {
   }
   const tokens = tokenizeXml(xaml);
   const ranges = elementRanges(tokens);
+  if (ranges.length === 0) {
+    return xaml;
+  }
   const edits: TextEdit[] = [];
   const replaced: ElementRange[] = [];
 
@@ -240,8 +243,9 @@ export function applySandbox(xaml: string, options: SandboxOptions): string {
       const span = host ? contentSpan(xaml, host, ranges) : undefined;
       // Only wrap when no edit already touches the boundaries (wireframes inside are fine).
       if (span && !edits.some((e) => (e.start < span.start && e.end > span.start) || (e.start < span.end && e.end > span.end))) {
+        // Push open last so it wraps any same-offset inspector open tag; unshift close first so it closes AFTER any same-offset inspector close tag.
         edits.push({ start: span.start, end: span.start, newText: scopeOpen(options, xPrefix) });
-        edits.push({ start: span.end, end: span.end, newText: scopeClose });
+        edits.unshift({ start: span.end, end: span.end, newText: scopeClose });
       }
     } else if (!rootRange.tag.selfClosing) {
       // Any other root: add to its own Styles collection. Wrapping the content is not safe in general
@@ -287,13 +291,18 @@ export interface IsolatedControl {
 
 /** Host document for previewing a C# control without an AXAML file. */
 export function isolatedControlXaml(control: IsolatedControl, options: SandboxOptions = {}): string {
-  const samples = (control.stringProperties ?? []).map((p) => ` ${p}="${escapeXmlAttribute(p)}"`).join('');
+  const safeName = control.name.replace(/[^\w.]/g, '');
+  const safeNamespace = control.namespace.replace(/[^\w.]/g, '');
+  const samples = (control.stringProperties ?? [])
+    .filter((p) => /^[\w.]+$/.test(p))
+    .map((p) => ` ${p}="${escapeXmlAttribute(p)}"`)
+    .join('');
   const content = control.kind === 'content' ? 'Content' : '';
-  const element = content ? `<local:${control.name}${samples}>${content}</local:${control.name}>` : `<local:${control.name}${samples} />`;
+  const element = content ? `<local:${safeName}${samples}>${content}</local:${safeName}>` : `<local:${safeName}${samples} />`;
   const body = needsScope(options) ? `${scopeOpen(options)}${element}${scopeClose}` : element;
   return (
     `<Border xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" ` +
-    `xmlns:local="using:${control.namespace}" Padding="24">${body}</Border>`
+    `xmlns:local="using:${safeNamespace}" Padding="24">${body}</Border>`
   );
 }
 
@@ -302,7 +311,8 @@ export function controlsMentioned(error: string, candidates: Iterable<string>): 
   const result: string[] = [];
   for (const fullName of candidates) {
     const short = fullName.split('.').pop()!;
-    if (error.includes(fullName) || new RegExp(`(^|[^\\w])${short}([^\\w]|$)`).test(error)) {
+    const escaped = short.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (error.includes(fullName) || new RegExp(`(^|[^\\w])${escaped}([^\\w]|$)`).test(error)) {
       result.push(fullName);
     }
   }

@@ -224,7 +224,7 @@ export function axamlContextAt(text: string, offset: number): AxamlContext {
 /** Selector completion context: what kind of token is being typed in a `Style Selector`. */
 export function selectorContext(valueBefore: string): { kind: 'type' | 'pseudo' | 'class' | 'name' | 'template'; partial: string; typeName?: string } {
   const segment = valueBefore.split(/[\s>,]|\/template\//).pop() ?? '';
-  const pseudo = /^(?:[\w|]*?)([\w|]+)?(?:[.#][\w-]+)*:([\w-]*)$/.exec(segment);
+  const pseudo = /^([\w|]+)?(?:[.#][\w-]+)*:([\w-]*)$/.exec(segment);
   if (pseudo) {
     return { kind: 'pseudo', partial: pseudo[2], typeName: pseudo[1]?.split('|').pop() };
   }

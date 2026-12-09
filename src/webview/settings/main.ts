@@ -66,8 +66,20 @@ function renderField(field: SettingField): HTMLElement {
     case 'number':
       control = h('input', {
         type: 'number',
+        min: field.minimum !== undefined ? String(field.minimum) : undefined,
+        max: field.maximum !== undefined ? String(field.maximum) : undefined,
         value: String(field.value ?? ''),
-        onchange: (e: Event) => set(Number((e.target as HTMLInputElement).value) || 0),
+        onchange: (e: Event) => {
+          const parsed = Number((e.target as HTMLInputElement).value);
+          let next = Number.isFinite(parsed) ? parsed : 0;
+          if (field.minimum !== undefined && next < field.minimum) {
+            next = field.minimum;
+          }
+          if (field.maximum !== undefined && next > field.maximum) {
+            next = field.maximum;
+          }
+          set(next);
+        },
       });
       break;
     case 'list': {
@@ -120,7 +132,8 @@ function renderField(field: SettingField): HTMLElement {
       'div',
       { class: 'label' },
       h('span', { class: 'name' }, field.label),
-      field.workspaceOverride ? h('span', { class: 'badge subtle', title: 'Set in the workspace settings (overrides the user value)' }, 'workspace') : null,
+      field.userOnly ? h('span', { class: 'badge subtle', title: 'Stored in User settings only for security' }, 'user only') : null,
+      field.workspaceOverride && !field.userOnly ? h('span', { class: 'badge subtle', title: 'Set in the workspace settings (overrides the user value)' }, 'workspace') : null,
       !isDefault(field) ? iconButton('discard', 'Reset to default', () => send({ type: 'reset', key: field.key }), 'small') : null,
     ),
     field.description ? h('div', { class: 'description' }, field.description) : null,
@@ -187,7 +200,7 @@ function render(): void {
   );
   renderBody();
   if (focusedKey) {
-    (root.querySelector(`.field[data-key="${focusedKey}"] input`) as HTMLInputElement | null)?.focus();
+    (root.querySelector(`.field[data-key="${CSS.escape(focusedKey)}"] input`) as HTMLInputElement | null)?.focus();
   }
 }
 

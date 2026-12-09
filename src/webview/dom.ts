@@ -3,11 +3,13 @@
 type Child = Node | string | number | false | null | undefined;
 type Props = Record<string, unknown> & { class?: string; style?: string; dataset?: Record<string, string> };
 
+const BLOCKED_PROPS = new Set(['innerHTML', 'outerHTML', 'srcdoc']);
+
 /** Creates an element: `h('button', { class: 'primary', onclick }, 'Save')`. */
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props | null = null, ...children: (Child | Child[])[]): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   for (const [name, value] of Object.entries(props ?? {})) {
-    if (value === undefined || value === null || value === false) {
+    if (value === undefined || value === null || value === false || BLOCKED_PROPS.has(name)) {
       continue;
     }
     if (name === 'class') {

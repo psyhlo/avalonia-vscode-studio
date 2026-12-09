@@ -1,10 +1,21 @@
 import * as vscode from 'vscode';
 import { config } from '../util/config';
 import type { Logger } from '../util/logger';
-import { buildChatRequest, chunk, keepsPlaceholders, parseChatResponse } from './translationPrompt';
+import { buildChatRequest, chunk, keepsPlaceholders, parseChatResponse, validateTranslationEndpoint } from './translationPrompt';
+
+export { validateTranslationEndpoint };
 
 const SECRET_KEY = 'avalonia.translation.apiKey';
 const BATCH_SIZE = 40;
+const REQUEST_TIMEOUT_MS = 60_000;
+const MAX_RETRY_DELAY_MS = 10_000;
+
+function redactSecret(text: string, secret: string | undefined): string {
+  if (!secret || secret.length < 4) {
+    return text;
+  }
+  return text.split(secret).join('[REDACTED]');
+}
 
 export interface TranslationOutcome {
   readonly translations: Map<string, string>;
@@ -29,7 +40,7 @@ export class AutoTranslator {
       title: 'Auto-Translate (1/3): endpoint',
       prompt: 'OpenAI-compatible chat completions URL',
       value: config.translationEndpoint() || 'https://api.openai.com/v1/chat/completions',
-      validateInput: (value) => (/^https?:\/\/\S+$/.test(value.trim()) ? undefined : 'Enter an http(s) URL.'),
+      validateInput: (value) => validateTranslationEndpoint(value),
       ignoreFocusOut: true,
     });
     if (!endpoint) {
@@ -80,6 +91,10 @@ export class AutoTranslator {
     token: vscode.CancellationToken,
   ): Promise<TranslationOutcome> {
     const endpoint = config.translationEndpoint();
+    const endpointError = validateTranslationEndpoint(endpoint);
+    if (endpointError) {
+      throw new Error(`Invalid auto-translate endpoint: ${endpointError}`);
+    }
     const model = config.translationModel();
     const apiKey = await this.secrets.get(SECRET_KEY);
     const translations = new Map<string, string>();
@@ -91,35 +106,80 @@ export class AutoTranslator {
         break;
       }
       progress.report({ message: `batch ${index + 1} of ${batches.length}`, increment: 100 / batches.length });
+      const payload = JSON.stringify(buildChatRequest({ sourceCulture, targetCulture, strings: Object.fromEntries(batch) }, model));
+      const response = await this.fetchWithRetry(endpoint, payload, apiKey, token);
+      if (!response) {
+        break;
+      }
+      if (!response.ok) {
+        const rawDetail = (await response.text().catch(() => '')).slice(0, 300);
+        const detail = redactSecret(rawDetail, apiKey);
+        throw new Error(`HTTP ${response.status} ${response.statusText}${detail ? `: ${detail}` : ''}`);
+      }
+      const result = parseChatResponse(await response.json());
+      for (const [key, source] of batch) {
+        const translated = Object.prototype.hasOwnProperty.call(result, key) ? result[key] : undefined;
+        if (typeof translated !== 'string' || translated.trim() === '') {
+          rejected.push(key);
+        } else if (!keepsPlaceholders(source, translated)) {
+          this.logger.warn(`Rejected translation for ${key}: placeholders differ ("${source}" → "${translated}")`);
+          rejected.push(key);
+        } else {
+          translations.set(key, translated);
+        }
+      }
+    }
+    return { translations, rejected };
+  }
+
+  private async fetchWithRetry(
+    endpoint: string,
+    body: string,
+    apiKey: string | undefined,
+    token: vscode.CancellationToken,
+  ): Promise<Response | undefined> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (token.isCancellationRequested) {
+        return undefined;
+      }
       const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(new Error('Translation request timed out.')), REQUEST_TIMEOUT_MS);
       const cancel = token.onCancellationRequested(() => controller.abort());
       try {
         const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
-          body: JSON.stringify(buildChatRequest({ sourceCulture, targetCulture, strings: Object.fromEntries(batch) }, model)),
+          body,
+          redirect: 'error',
           signal: controller.signal,
         });
-        if (!response.ok) {
-          const detail = (await response.text()).slice(0, 300);
-          throw new Error(`HTTP ${response.status} ${response.statusText}${detail ? `: ${detail}` : ''}`);
+        if (response.status === 429 && attempt === 0) {
+          const retryAfter = Number(response.headers.get('retry-after'));
+          const delayMs = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, MAX_RETRY_DELAY_MS) : 2000;
+          await new Promise<void>((resolve) => {
+            const t = setTimeout(resolve, delayMs);
+            const sub = token.onCancellationRequested(() => {
+              clearTimeout(t);
+              sub.dispose();
+              resolve();
+            });
+          });
+          continue;
         }
-        const result = parseChatResponse(await response.json());
-        for (const [key, source] of batch) {
-          const translated = result[key];
-          if (translated === undefined || translated.trim() === '') {
-            rejected.push(key);
-          } else if (!keepsPlaceholders(source, translated)) {
-            this.logger.warn(`Rejected translation for ${key}: placeholders differ ("${source}" → "${translated}")`);
-            rejected.push(key);
-          } else {
-            translations.set(key, translated);
-          }
+        return response;
+      } catch (error) {
+        if (token.isCancellationRequested) {
+          return undefined;
         }
+        if (error instanceof Error) {
+          throw new Error(redactSecret(error.message, apiKey));
+        }
+        throw error;
       } finally {
+        clearTimeout(timeout);
         cancel.dispose();
       }
     }
-    return { translations, rejected };
+    return undefined;
   }
 }

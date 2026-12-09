@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { Commands, PENDING_COMMANDS } from '../src/constants';
+import { Commands } from '../src/constants';
 
 interface Manifest {
   contributes: {
@@ -40,16 +40,10 @@ describe('package.json manifest', () => {
     }
   });
 
-  it('marks pending commands with known command ids', () => {
-    for (const command of PENDING_COMMANDS.keys()) {
-      assert.ok(known.has(command));
-    }
-  });
-
   it('declares every setting the code reads', () => {
     const properties = new Set(manifest.contributes.configuration.flatMap((section) => Object.keys(section.properties)));
     const source = readFileSync(join(process.cwd(), 'src', 'util', 'config.ts'), 'utf8');
-    for (const match of source.matchAll(/get<[^>]+>\('([\w.]+)'/g)) {
+    for (const match of source.matchAll(/(?:get|inspect)<[^>]+>\('([\w.]+)'/g)) {
       assert.ok(properties.has(`avalonia.${match[1]}`), `avalonia.${match[1]} is not declared in package.json`);
     }
   });

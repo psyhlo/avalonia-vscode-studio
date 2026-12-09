@@ -44,7 +44,12 @@ export function encodeBson(document: BsonDocument): Buffer {
   return Buffer.concat([header, body, Buffer.from([0])]);
 }
 
+const MAX_BSON_DEPTH = 64;
+
 function cstring(text: string): Buffer {
+  if (text.includes('\0')) {
+    throw new Error('BSON field names cannot contain NUL characters.');
+  }
   return Buffer.concat([Buffer.from(text, 'utf8'), Buffer.from([0])]);
 }
 
@@ -98,45 +103,77 @@ export interface DecodedDocument {
 
 /** Decodes a BSON document. Binary values are returned as views into `buffer` (no copy). */
 export function decodeBson(buffer: Buffer, offset = 0): DecodedDocument {
-  return decodeDocument(buffer, offset).value;
+  return decodeDocument(buffer, offset, buffer.length, 0).value;
 }
 
-function decodeDocument(buffer: Buffer, offset: number): { value: DecodedDocument; end: number } {
+function decodeDocument(buffer: Buffer, offset: number, limit: number, depth: number): { value: DecodedDocument; end: number } {
+  if (depth > MAX_BSON_DEPTH) {
+    throw new Error(`BSON nesting depth exceeded ${MAX_BSON_DEPTH}.`);
+  }
+  if (offset < 0 || offset + 5 > limit) {
+    throw new Error(`Truncated BSON document header at ${offset}.`);
+  }
   const length = buffer.readInt32LE(offset);
   const end = offset + length;
-  if (length < 5 || end > buffer.length) {
+  if (length < 5 || end > limit) {
     throw new Error(`Invalid BSON document length ${length} at ${offset}.`);
   }
+  if (buffer[end - 1] !== 0) {
+    throw new Error(`Missing BSON document NUL terminator at ${end - 1}.`);
+  }
+  const bodyEnd = end - 1;
   const result: DecodedDocument = {};
   let position = offset + 4;
-  while (position < end - 1) {
+  while (position < bodyEnd) {
     const type = buffer[position++];
     const nameEnd = buffer.indexOf(0, position);
+    if (nameEnd < position || nameEnd >= bodyEnd) {
+      throw new Error(`Unterminated BSON field name at ${position}.`);
+    }
     const key = buffer.toString('utf8', position, nameEnd);
     position = nameEnd + 1;
-    const decoded = decodeValue(buffer, type, position);
-    result[key] = decoded.value;
+    const decoded = decodeValue(buffer, type, position, bodyEnd, depth);
+    Object.defineProperty(result, key, { value: decoded.value, writable: true, enumerable: true, configurable: true });
     position = decoded.end;
   }
   return { value: result, end };
 }
 
-function decodeValue(buffer: Buffer, type: number, position: number): { value: DecodedValue; end: number } {
+function decodeValue(buffer: Buffer, type: number, position: number, bodyEnd: number, depth: number): { value: DecodedValue; end: number } {
+  const requireBytes = (needed: number) => {
+    if (needed < 0 || position + needed > bodyEnd) {
+      throw new Error(`BSON value of type 0x${type.toString(16)} at ${position} exceeds document bounds.`);
+    }
+  };
   switch (type) {
     case BsonType.Double:
+      requireBytes(8);
       return { value: buffer.readDoubleLE(position), end: position + 8 };
     case BsonType.String: {
+      requireBytes(4);
       const length = buffer.readInt32LE(position);
+      if (length < 1) {
+        throw new Error(`Invalid BSON string length ${length} at ${position}.`);
+      }
+      requireBytes(4 + length);
+      if (buffer[position + 4 + length - 1] !== 0) {
+        throw new Error(`Missing BSON string NUL terminator at ${position + 4 + length - 1}.`);
+      }
       return { value: buffer.toString('utf8', position + 4, position + 4 + length - 1), end: position + 4 + length };
     }
     case BsonType.Document:
-      return decodeDocument(buffer, position);
+      return decodeDocument(buffer, position, bodyEnd, depth + 1);
     case BsonType.Array: {
-      const { value, end } = decodeDocument(buffer, position);
+      const { value, end } = decodeDocument(buffer, position, bodyEnd, depth + 1);
       return { value: Object.keys(value).sort((a, b) => Number(a) - Number(b)).map((k) => value[k]), end };
     }
     case BsonType.Binary: {
+      requireBytes(5);
       const length = buffer.readInt32LE(position);
+      if (length < 0) {
+        throw new Error(`Invalid BSON binary length ${length} at ${position}.`);
+      }
+      requireBytes(5 + length);
       const subtype = buffer[position + 4];
       const start = position + 5;
       // Subtype 0x02 ("old binary", used by Metsys.Bson for byte[]) repeats the length inside the payload.
@@ -148,14 +185,17 @@ function decodeValue(buffer: Buffer, type: number, position: number): { value: D
     case BsonType.Undefined:
       return { value: undefined, end: position };
     case BsonType.Boolean:
+      requireBytes(1);
       return { value: buffer[position] !== 0, end: position + 1 };
     case BsonType.DateTime:
     case BsonType.Timestamp:
     case BsonType.Int64:
+      requireBytes(8);
       return { value: Number(buffer.readBigInt64LE(position)), end: position + 8 };
     case BsonType.Null:
       return { value: null, end: position };
     case BsonType.Int32:
+      requireBytes(4);
       return { value: buffer.readInt32LE(position), end: position + 4 };
     default:
       throw new Error(`Unsupported BSON type 0x${type.toString(16)}.`);

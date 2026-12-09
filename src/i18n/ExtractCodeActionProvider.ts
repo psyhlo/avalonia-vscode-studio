@@ -17,6 +17,8 @@ export function candidateAt(document: vscode.TextDocument, offset: number): { st
     return scanCSharp(text, {
       ignoredInvocations: ignored.length > 0 ? ignored : DEFAULT_IGNORED_INVOCATIONS,
       isViewModelFile: /\/ViewModels?\//i.test(document.uri.path),
+      ignoredTypes: config.i18nIgnoredTypes(document.uri),
+      ignoredAttributes: config.i18nIgnoredAttributes(document.uri),
     }).candidates.find((c) => offset >= c.start && offset <= c.end);
   }
   return undefined;

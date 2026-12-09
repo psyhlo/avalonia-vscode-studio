@@ -8,6 +8,12 @@ import type { Logger } from '../util/logger';
 import { displayPath, ensureTrusted, readText, replaceFileContent } from '../util/workspace';
 import type { StartupProjectManager } from '../workspace/StartupProjectManager';
 
+const decoder = new TextDecoder('utf-8');
+
+function stripCSharpComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, '');
+}
+
 /** Verifies that Avalonia DevTools are referenced and attached, offering to fix what is missing. */
 export class DevToolsHelper {
   constructor(
@@ -50,7 +56,9 @@ export class DevToolsHelper {
       return;
     }
 
-    const args = ['add', project.uri.fsPath, 'package', expected.id, ...(expected.version ? ['--version', expected.version] : [])];
+    // With Central Package Management (Directory.Packages.props), passing `--version` to `dotnet add package` fails.
+    const includeVersion = expected.version && !project.usesCentralPackageManagement;
+    const args = ['add', project.uri.fsPath, 'package', expected.id, ...(includeVersion ? ['--version', expected.version!] : [])];
     const ok = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Notification, title: `Adding ${expected.id} to ${project.name}…`, cancellable: true },
       async (_progress, token) => (await this.dotnet.run(args, { token, echo: true, timeoutMs: 300_000 })).exitCode === 0,
@@ -61,7 +69,8 @@ export class DevToolsHelper {
       return;
     }
 
-    const csproj = await readText(project.uri);
+    // Read directly from disk because `dotnet add package` just modified the file outside VS Code's editor buffer.
+    const csproj = decoder.decode(await vscode.workspace.fs.readFile(project.uri)).replace(/^\uFEFF/, '');
     const debugOnly = makeDebugOnlyReference(csproj, expected.id);
     if (debugOnly && debugOnly !== csproj) {
       await replaceFileContent(project.uri, debugOnly);
@@ -110,7 +119,7 @@ export class DevToolsHelper {
     for (const project of scope) {
       const files = await vscode.workspace.findFiles(new vscode.RelativePattern(project.dirUri, '**/*.cs'), '**/{bin,obj}/**', 2000);
       for (const file of files) {
-        if (DEVTOOLS_ATTACH_PATTERN.test(await readText(file))) {
+        if (DEVTOOLS_ATTACH_PATTERN.test(stripCSharpComments(await readText(file)))) {
           void vscode.window.showInformationMessage(
             `${statusMessage} DevTools are attached in ${displayPath(file)}; press F12 in the running app.`,
           );

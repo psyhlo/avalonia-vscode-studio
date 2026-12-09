@@ -12,6 +12,7 @@ export interface AvaloniaProject extends ProjectModel {
 }
 
 const PROJECT_EXCLUDE = '**/{bin,obj,node_modules,.git,.vs}/**';
+const IGNORED_PATH_SEGMENT = /(?:^|\/)(?:bin|obj|node_modules|\.git|\.vs)(?:\/|$)/i;
 
 /**
  * Discovers `.csproj` files, statically evaluates them and caches the result.
@@ -19,21 +20,37 @@ const PROJECT_EXCLUDE = '**/{bin,obj,node_modules,.git,.vs}/**';
  */
 export class ProjectService implements vscode.Disposable {
   private readonly cache = new Map<string, Promise<AvaloniaProject | undefined>>();
+  private readonly propsCache = new Map<string, Promise<MsBuildDocument | undefined>>();
   private readonly changeEmitter = new vscode.EventEmitter<void>();
   private readonly disposables: vscode.Disposable[] = [];
   private debounce: NodeJS.Timeout | undefined;
+  private disposed = false;
 
   /** Fires (debounced) when any project or props file changes. */
   readonly onDidChangeProjects = this.changeEmitter.event;
 
   constructor(private readonly logger: Logger) {
     const watcher = vscode.workspace.createFileSystemWatcher('**/{*.csproj,Directory.Build.props,Directory.Packages.props}');
-    const invalidate = () => {
-      this.cache.clear();
+    const invalidate = (uri: vscode.Uri) => {
+      if (this.disposed || IGNORED_PATH_SEGMENT.test(uri.path)) {
+        return;
+      }
+      if (/\.props$/i.test(uri.path)) {
+        this.propsCache.clear();
+        this.cache.clear();
+      } else {
+        // Evict the changed project and any project that might transitively reference it.
+        this.cache.clear();
+      }
       if (this.debounce) {
         clearTimeout(this.debounce);
       }
-      this.debounce = setTimeout(() => this.changeEmitter.fire(), 300);
+      this.debounce = setTimeout(() => {
+        this.debounce = undefined;
+        if (!this.disposed) {
+          this.changeEmitter.fire();
+        }
+      }, 300);
     };
     watcher.onDidCreate(invalidate, undefined, this.disposables);
     watcher.onDidChange(invalidate, undefined, this.disposables);
@@ -42,8 +59,10 @@ export class ProjectService implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.disposed = true;
     if (this.debounce) {
       clearTimeout(this.debounce);
+      this.debounce = undefined;
     }
     vscode.Disposable.from(...this.disposables).dispose();
   }
@@ -155,22 +174,30 @@ export class ProjectService implements vscode.Disposable {
   }
 
   /** MSBuild imports only the nearest `Directory.*.props` found walking upwards. */
-  private async findAndParseAbove(startDir: vscode.Uri, fileName: string): Promise<MsBuildDocument | undefined> {
-    let dir = startDir;
-    for (;;) {
-      const candidate = vscode.Uri.joinPath(dir, fileName);
-      try {
-        await vscode.workspace.fs.stat(candidate);
-        return this.parse(candidate);
-      } catch {
-        // not here, keep walking
-      }
-      const parent = vscode.Uri.joinPath(dir, '..');
-      if (parent.path === dir.path) {
-        return undefined;
-      }
-      dir = parent;
+  private findAndParseAbove(startDir: vscode.Uri, fileName: string): Promise<MsBuildDocument | undefined> {
+    const key = `${fileName}\0${startDir.toString()}`;
+    let pending = this.propsCache.get(key);
+    if (!pending) {
+      pending = (async () => {
+        let dir = startDir;
+        for (;;) {
+          const candidate = vscode.Uri.joinPath(dir, fileName);
+          try {
+            await vscode.workspace.fs.stat(candidate);
+            return this.parse(candidate);
+          } catch {
+            // not here, keep walking
+          }
+          const parent = vscode.Uri.joinPath(dir, '..');
+          if (parent.path === dir.path) {
+            return undefined;
+          }
+          dir = parent;
+        }
+      })();
+      this.propsCache.set(key, pending);
     }
+    return pending;
   }
 
   private async findProjectFileInDirectory(dir: vscode.Uri): Promise<vscode.Uri | undefined> {
@@ -181,7 +208,7 @@ export class ProjectService implements vscode.Disposable {
       return undefined;
     }
     const projects = entries
-      .filter(([name, type]) => type === vscode.FileType.File && name.toLowerCase().endsWith('.csproj'))
+      .filter(([name, type]) => (type & vscode.FileType.File) !== 0 && name.toLowerCase().endsWith('.csproj'))
       .map(([name]) => name);
     if (projects.length === 0) {
       return undefined;

@@ -71,7 +71,7 @@ export function findThemeDefinitions(text: string): ThemeDefinition[] {
       }
     } else if (local === 'Style') {
       const selector = token.attributes.find((a) => a.name === 'Selector');
-      for (const match of selector ? decodeXmlEntities(selector.rawValue).matchAll(/(?:^|[\s>,])(\w+)\|(\w+)/g) : []) {
+      for (const match of selector ? decodeXmlEntities(selector.rawValue).matchAll(/(?:^|[\s>,(])(\w+)\|(\w+)/g) : []) {
         result.push({ kind: 'Style', namespace: namespaceOf(match[1]), name: match[2], offset: token.start, implicit: true });
       }
     }
@@ -82,8 +82,9 @@ export function findThemeDefinitions(text: string): ThemeDefinition[] {
 /** True when App.axaml merges `relativePath` (via ResourceInclude/StyleInclude/MergeResourceInclude). */
 export function isIncludedBy(appText: string, relativePath: string): boolean {
   const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
-  for (const match of appText.matchAll(/\bSource\s*=\s*"([^"]+)"/g)) {
-    const source = match[1].replace(/^avares:\/\/[^/]+\//, '').replace(/^\/+/, '');
+  const stripped = appText.replace(/<!--[\s\S]*?-->/g, '');
+  for (const match of stripped.matchAll(/\bSource\s*=\s*(["'])([^"']+)\1/g)) {
+    const source = decodeXmlEntities(match[2]).replace(/^avares:\/\/[^/]+\//, '').replace(/^\/+/, '');
     if (source === normalized || normalized.endsWith(`/${source}`) || source.endsWith(`/${normalized}`)) {
       return true;
     }

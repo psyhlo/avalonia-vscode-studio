@@ -89,6 +89,7 @@ export type PreviewToHost =
   | { readonly type: 'ready'; readonly devicePixelRatio: number }
   | { readonly type: 'frameDrawn' }
   | { readonly type: 'settings'; readonly settings: PreviewSettings }
+  | { readonly type: 'pickCustomSize' }
   | { readonly type: 'rebuild' }
   | { readonly type: 'openLocation'; readonly file?: string; readonly line: number; readonly column?: number }
   | { readonly type: 'action'; readonly action: 'trust' | 'settings' | 'log' }

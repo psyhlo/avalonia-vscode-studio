@@ -1,7 +1,7 @@
 // Inserts <StyleInclude>/<ResourceInclude> entries into App.axaml while preserving the existing
 // formatting and comments. Pure module (no `vscode` import).
 
-import { detectIndentUnit, maskComments } from '../xaml/xmlText';
+import { decodeXmlEntities, detectIndentUnit, maskComments } from '../xaml/xmlText';
 
 export interface XmlEditResult {
   readonly text: string;
@@ -51,13 +51,23 @@ function escapeAttribute(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
+function hasSourceAttribute(maskedXaml: string, source: string): boolean {
+  for (const match of maskedXaml.matchAll(/\bSource\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    const raw = match[1] ?? match[2] ?? '';
+    if (decodeXmlEntities(raw) === source) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Adds `<StyleInclude Source="..."/>` to `<Application.Styles>`. Returns `undefined` if the text is not an Application. */
 export function addStyleInclude(appXaml: string, source: string): XmlEditResult | undefined {
   const masked = maskComments(appXaml);
   if (!/<\/Application\s*>/.test(masked)) {
     return undefined;
   }
-  if (masked.includes(source)) {
+  if (hasSourceAttribute(masked, source)) {
     return { text: appXaml, changed: false };
   }
   const eol = detectEol(appXaml);
@@ -95,7 +105,7 @@ export function addResourceInclude(appXaml: string, source: string): XmlEditResu
   if (!/<\/Application\s*>/.test(masked)) {
     return undefined;
   }
-  if (masked.includes(source)) {
+  if (hasSourceAttribute(masked, source)) {
     return { text: appXaml, changed: false };
   }
   const eol = detectEol(appXaml);
@@ -113,6 +123,17 @@ export function addResourceInclude(appXaml: string, source: string): XmlEditResu
     const mergedClose = /<\/ResourceDictionary\.MergedDictionaries\s*>/.exec(inner);
     if (mergedClose) {
       return { text: insertBeforeClosingTag(appXaml, innerStart + mergedClose.index, [include], eol, unit), changed: true };
+    }
+
+    const mergedSelfClosing = /<ResourceDictionary\.MergedDictionaries\s*\/>/.exec(inner);
+    if (mergedSelfClosing) {
+      const start = innerStart + mergedSelfClosing.index;
+      const indentation = indentOf(appXaml, start);
+      const replacement = ['<ResourceDictionary.MergedDictionaries>', `${indentation}${unit}${include}`, `${indentation}</ResourceDictionary.MergedDictionaries>`].join(eol);
+      return {
+        text: appXaml.slice(0, start) + replacement + appXaml.slice(start + mergedSelfClosing[0].length),
+        changed: true,
+      };
     }
 
     // 2. An explicit <ResourceDictionary> root: add MergedDictionaries as its first child.

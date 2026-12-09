@@ -90,7 +90,7 @@ export function parseBuildErrors(output: string): BuildError[] {
       continue;
     }
     const { origin, line: lineText, column, code, message } = match.groups;
-    const key = `${origin}|${lineText}|${code}|${message}`;
+    const key = `${origin}|${lineText}|${column ?? ''}|${code}|${message}`;
     if (seen.has(key)) {
       continue;
     }
@@ -109,5 +109,8 @@ export function parseBuildErrors(output: string): BuildError[] {
 
 /** Project-relative path with a leading slash, as the designer expects (`/Views/MainWindow.axaml`). */
 export function xamlProjectPath(projectDir: string, file: string): string {
-  return '/' + path.relative(projectDir, file).replace(/\\/g, '/');
+  const isWinPath = /^[A-Za-z]:[\\/]/.test(projectDir) || /^[A-Za-z]:[\\/]/.test(file);
+  const rel = isWinPath ? path.win32.relative(projectDir, file) : path.relative(projectDir, file);
+  const normalized = rel.replace(/\\/g, '/').replace(/^\/+/, '');
+  return '/' + normalized;
 }

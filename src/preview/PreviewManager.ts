@@ -11,7 +11,8 @@ import { config } from '../util/config';
 import type { DotnetCli } from '../util/dotnet';
 import type { Logger } from '../util/logger';
 import { ProcessCancelledError } from '../util/process';
-import { displayPath, exists } from '../util/workspace';
+import { displayPath, exists, readText, relativeUriPath } from '../util/workspace';
+import { lineColumnAt } from '../xaml/xmlTokenizer';
 import { InputModifier, MouseButton, pointerMoved, pointerPressed, pointerReleased, scroll, textInput, type FrameData } from './designerProtocol';
 import { DesignerSession } from './DesignerSession';
 import { applySandbox, controlsMentioned, elementFullName, isolatedControlXaml, usedTypes, type ResourceIncludeRef } from './DesignTimeSandbox';
@@ -96,7 +97,11 @@ export class PreviewManager implements vscode.Disposable {
   private hostStatus: HostStatus = 'idle';
   private hostMessage: string | undefined;
   private readonly disposables: vscode.Disposable[] = [];
+  private panelDisposables: vscode.Disposable[] = [];
   private buildCancellation: vscode.CancellationTokenSource | undefined;
+  private generation = 0;
+  private xamlSequence = 0;
+  private disposed = false;
   private readonly stateEmitter = new vscode.EventEmitter<PreviewStateChange>();
   private readonly hostStatusEmitter = new vscode.EventEmitter<{ status: HostStatus; message?: string }>();
   private readonly settingsEmitter = new vscode.EventEmitter<PreviewSettings>();
@@ -132,9 +137,9 @@ export class PreviewManager implements vscode.Disposable {
       vscode.window.onDidChangeActiveTextEditor((editor) => {
         if (isPreviewable(editor?.document)) {
           if (this.panel) {
-            void this.show({ kind: 'document', document: editor!.document }, false);
-          } else if (section.get<boolean>('preview.autoOpen', false)) {
-            void this.open(editor!.document, vscode.ViewColumn.Beside);
+            void this.show({ kind: 'document', document: editor!.document }, false).catch((error) => this.logger.error('Preview switch failed', error));
+          } else if (config.section().get<boolean>('preview.autoOpen', false)) {
+            void this.open(editor!.document, vscode.ViewColumn.Beside).catch((error) => this.logger.error('Preview auto-open failed', error));
           }
         }
       }),
@@ -156,9 +161,19 @@ export class PreviewManager implements vscode.Disposable {
   }
 
   dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
     this.stopSession();
+    vscode.Disposable.from(...this.panelDisposables).dispose();
+    this.panelDisposables = [];
     this.panel?.dispose();
     vscode.Disposable.from(...this.disposables).dispose();
+  }
+
+  private shadowRoot(): string {
+    return path.join(this.context.globalStorageUri.fsPath, 'preview-shadow');
   }
 
   get currentSettings(): PreviewSettings {
@@ -214,7 +229,8 @@ export class PreviewManager implements vscode.Disposable {
     if (!this.source) {
       return;
     }
-    this.stopSession();
+    const previous = this.stopSession();
+    await previous?.disposeAndWait();
     this.target = undefined;
     this.broken.clear();
     await this.ensureSession(true);
@@ -226,9 +242,11 @@ export class PreviewManager implements vscode.Disposable {
       void vscode.window.showInformationMessage('Open the preview first (there is no preview host running).');
       return;
     }
-    this.stopSession();
-    if (this.target) {
-      await fs.rm(shadowDirectoryFor(path.dirname(this.target.targetPath)), { recursive: true, force: true }).catch(() => undefined);
+    const previousTarget = this.target;
+    const previous = this.stopSession();
+    await previous?.disposeAndWait();
+    if (previousTarget) {
+      await fs.rm(shadowDirectoryFor(path.dirname(previousTarget.targetPath), this.shadowRoot()), { recursive: true, force: true }).catch(() => undefined);
     }
     this.target = undefined;
     this.broken.clear();
@@ -258,25 +276,30 @@ export class PreviewManager implements vscode.Disposable {
       dark: vscode.Uri.joinPath(this.context.extensionUri, 'media', 'avalonia-dark.svg'),
     };
     panel.webview.html = webviewHtml(panel.webview, this.context.extensionUri, 'preview', 'Avalonia Preview');
-    panel.webview.onDidReceiveMessage((message: PreviewToHost) => void this.handle(message), undefined, this.disposables);
-    panel.onDidChangeViewState(
-      (event) => void vscode.commands.executeCommand('setContext', ContextKeys.previewActive, event.webviewPanel.active),
-      undefined,
-      this.disposables,
-    );
-    panel.onDidDispose(() => {
-      this.panel = undefined;
-      this.source = undefined;
-      this.stopSession();
-      this.setHostStatus('idle');
-      void vscode.commands.executeCommand('setContext', ContextKeys.previewActive, false);
-    });
+    vscode.Disposable.from(...this.panelDisposables).dispose();
+    this.panelDisposables = [
+      panel.webview.onDidReceiveMessage((message: PreviewToHost) => {
+        void this.handle(message).catch((error) => this.logger.error('Preview message handling failed', error));
+      }),
+      panel.onDidChangeViewState((event) => void vscode.commands.executeCommand('setContext', ContextKeys.previewActive, event.webviewPanel.active)),
+      panel.onDidDispose(() => {
+        vscode.Disposable.from(...this.panelDisposables).dispose();
+        this.panelDisposables = [];
+        this.panel = undefined;
+        this.source = undefined;
+        this.stopSession();
+        this.setHostStatus('idle');
+        void vscode.commands.executeCommand('setContext', ContextKeys.previewActive, false);
+      }),
+    ];
     this.panel = panel;
     void vscode.commands.executeCommand('setContext', ContextKeys.previewActive, true);
   }
 
   private post(message: HostToPreview): void {
-    void this.panel?.webview.postMessage(message);
+    if (!this.disposed) {
+      void this.panel?.webview.postMessage(message);
+    }
   }
 
   private setStatus(status: PreviewStatus, message?: string): void {
@@ -300,6 +323,16 @@ export class PreviewManager implements vscode.Disposable {
     this.stateEmitter.fire({ kind: 'problem', problem });
   }
 
+  private reportUntrusted(): void {
+    this.problem({
+      kind: 'setup',
+      title: 'Workspace not trusted',
+      message: 'The previewer runs your application code, so it needs a trusted workspace.',
+      action: 'trust',
+    });
+    this.setStatus('error');
+  }
+
   /** Switches the preview to `source`, restarting the host only when the host project changes. */
   private async show(source: PreviewSource, force: boolean): Promise<void> {
     const sameSource = this.source && sourceUri(this.source).toString() === sourceUri(source).toString() && this.source.kind === source.kind;
@@ -313,18 +346,31 @@ export class PreviewManager implements vscode.Disposable {
     if (this.panel) {
       this.panel.title = source.kind === 'document' ? `Preview ${path.posix.basename(source.document.uri.path)}` : `Preview ${source.control.name}`;
     }
+    if (!vscode.workspace.isTrusted) {
+      await this.sendConfig();
+      this.reportUntrusted();
+      return;
+    }
     try {
       const { host } = await this.resolver.findHost(sourceUri(source));
+      if (this.disposed || this.source !== source) {
+        return;
+      }
       if (this.target && this.target.host.uri.toString() !== host.uri.toString()) {
         this.stopSession();
         this.target = undefined;
         this.broken.clear();
       }
     } catch (error) {
-      this.reportSetupError(error);
+      if (this.source === source) {
+        this.reportSetupError(error);
+      }
       return;
     }
     await this.sendConfig();
+    if (this.disposed || this.source !== source) {
+      return;
+    }
     this.logger.trace(`Preview: ${this.session?.isRunning ? 'updating the running host' : this.starting ? 'waiting for the host that is starting' : 'starting a host'}`);
     await this.ensureSession(false);
   }
@@ -336,8 +382,15 @@ export class PreviewManager implements vscode.Disposable {
     }
     const file = source.kind === 'document' ? displayPath(source.document.uri) : `${source.control.name} (${displayPath(source.control.uri)})`;
     let cultures: { value: string; label: string }[] = [{ value: '', label: 'Default language' }];
+    if (!vscode.workspace.isTrusted) {
+      this.post({ type: 'config', file, project: '', cultures, settings: this.settings });
+      return;
+    }
     try {
       const { owner, host } = await this.resolver.findHost(sourceUri(source));
+      if (this.disposed || this.source !== source) {
+        return;
+      }
       const set = await this.localization.resolve(owner);
       if (set.initialized) {
         cultures = set.files.map((f) => ({ value: f.culture, label: f.culture === '' ? `${set.defaultCulture} (default)` : f.culture }));
@@ -360,36 +413,48 @@ export class PreviewManager implements vscode.Disposable {
   // Session lifecycle
 
   private ensureSession(forceBuild: boolean, noIncremental = false): Promise<void> {
-    if (this.session?.isRunning && !forceBuild) {
-      void this.sendXaml();
+    if (this.disposed) {
       return Promise.resolve();
     }
-    this.starting ??= this.startSession(forceBuild, noIncremental).finally(() => (this.starting = undefined));
-    return this.starting;
+    if (this.session?.isRunning && !forceBuild) {
+      void this.sendXaml().catch((error) => this.logger.error('Preview update failed', error));
+      return Promise.resolve();
+    }
+    if (this.starting && !forceBuild) {
+      return this.starting;
+    }
+    const gen = ++this.generation;
+    const promise = this.startSession(gen, forceBuild, noIncremental).finally(() => {
+      if (this.starting === promise) {
+        this.starting = undefined;
+      }
+    });
+    this.starting = promise;
+    return promise;
   }
 
-  private async startSession(forceBuild: boolean, noIncremental = false): Promise<void> {
+  private async startSession(gen: number, forceBuild: boolean, noIncremental = false): Promise<void> {
     const source = this.source;
-    if (!source) {
+    if (!source || this.disposed || gen !== this.generation) {
       return;
     }
     if (!vscode.workspace.isTrusted) {
-      this.problem({
-        kind: 'setup',
-        title: 'Workspace not trusted',
-        message: 'The previewer runs your application code, so it needs a trusted workspace.',
-        action: 'trust',
-      });
-      this.setStatus('error');
+      this.reportUntrusted();
       return;
     }
     this.problem(undefined);
     try {
       this.setStatus('resolving', 'Evaluating project…');
       const target = await this.resolver.resolve(sourceUri(source));
+      if (this.disposed || gen !== this.generation) {
+        return;
+      }
       this.target = target;
 
       const stale = forceBuild || (await this.resolver.isStale(target));
+      if (this.disposed || gen !== this.generation) {
+        return;
+      }
       if (stale) {
         if (!forceBuild && !config.section().get<boolean>('preview.buildBeforePreview', true)) {
           this.stale = true;
@@ -397,8 +462,14 @@ export class PreviewManager implements vscode.Disposable {
           return;
         }
       }
-      await this.launch(target);
+      if (this.disposed || gen !== this.generation) {
+        return;
+      }
+      await this.launch(target, gen);
     } catch (error) {
+      if (this.disposed || gen !== this.generation) {
+        return;
+      }
       if (error instanceof ProcessCancelledError) {
         this.setStatus('error', 'Build cancelled.');
         return;
@@ -408,15 +479,24 @@ export class PreviewManager implements vscode.Disposable {
   }
 
   /** Starts a designer host from a fresh shadow copy of the host project's output. */
-  private async launch(target: PreviewTarget): Promise<void> {
+  private async launch(target: PreviewTarget, gen: number): Promise<void> {
+    if (this.disposed || gen !== this.generation) {
+      return;
+    }
     this.setStatus('starting', `Starting previewer (${target.host.name}, ${target.framework})…`);
     const outputDir = path.dirname(target.targetPath);
-    const shadowDir = shadowDirectoryFor(outputDir);
+    const shadowDir = shadowDirectoryFor(outputDir, this.shadowRoot());
     // The previous host must exit (releasing its locks on the shadow copy) before the copy is refreshed.
     const previous = this.session;
     this.session = undefined;
     await previous?.disposeAndWait();
+    if (this.disposed || gen !== this.generation) {
+      return;
+    }
     const copied = await shadowCopy(outputDir, shadowDir);
+    if (this.disposed || gen !== this.generation) {
+      return;
+    }
     this.logger.trace(`Preview shadow copy: ${copied} file(s) updated in ${shadowDir}`);
     if (!(await fs.stat(path.join(shadowDir, 'Avalonia.Base.dll')).catch(() => undefined))) {
       // Not fatal: the designer can still resolve Avalonia from the NuGet folders below.
@@ -438,7 +518,9 @@ export class PreviewManager implements vscode.Disposable {
     this.assemblyPath = remap(target.ownerAssemblyPath, outputDir, shadowDir);
     session.on('log', (text) => this.logger.trace(`[designer] ${text.trimEnd()}`));
     session.on('frame', (frame) => this.onFrame(frame));
-    session.on('result', (result) => void this.onResult(result));
+    session.on('result', (result) => {
+      void this.onResult(result).catch((error) => this.logger.error('Preview result handling failed', error));
+    });
     session.on('exit', ({ code, output }) => {
       if (this.session === session) {
         this.session = undefined;
@@ -447,9 +529,16 @@ export class PreviewManager implements vscode.Disposable {
       }
     });
     await session.start();
+    if (this.disposed || gen !== this.generation || !this.panel) {
+      session.dispose();
+      return;
+    }
     this.session = session;
     this.setStatus('rendering', 'Rendering…');
     await this.prepareTranslations();
+    if (this.disposed || gen !== this.generation) {
+      return;
+    }
     await this.sendXaml();
   }
 
@@ -515,14 +604,17 @@ export class PreviewManager implements vscode.Disposable {
   private async build(target: PreviewTarget, noIncremental = false): Promise<boolean> {
     this.building = true;
     this.setStatus('building', `Compiling ${target.host.name} (${target.framework})…`);
-    this.buildCancellation = new vscode.CancellationTokenSource();
+    this.buildCancellation?.cancel();
+    this.buildCancellation?.dispose();
+    const cancellation = new vscode.CancellationTokenSource();
+    this.buildCancellation = cancellation;
     try {
       const result = await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Window, title: `$(sync~spin) Avalonia: building ${target.host.name}` },
         () =>
           this.dotnet.run(
             ['build', target.host.uri.fsPath, '-f', target.framework, '-nologo', '-v', 'q', '-clp:NoSummary', ...(noIncremental ? ['--no-incremental'] : [])],
-            { cwd: target.host.dirUri.fsPath, token: this.buildCancellation!.token, echo: true, timeoutMs: 600_000 },
+            { cwd: target.host.dirUri.fsPath, token: cancellation.token, echo: true, timeoutMs: 600_000 },
           ),
       );
       // Controls broken by an earlier build are healthy again once it succeeds.
@@ -560,8 +652,10 @@ export class PreviewManager implements vscode.Disposable {
       return false;
     } finally {
       this.building = false;
-      this.buildCancellation?.dispose();
-      this.buildCancellation = undefined;
+      cancellation.dispose();
+      if (this.buildCancellation === cancellation) {
+        this.buildCancellation = undefined;
+      }
     }
   }
 
@@ -585,7 +679,8 @@ export class PreviewManager implements vscode.Disposable {
     return config.section().get<boolean>('preview.wireframeFallback', true);
   }
 
-  private stopSession(): void {
+  private stopSession(): DesignerSession | undefined {
+    this.generation++;
     this.buildCancellation?.cancel();
     for (const timer of [this.updateTimer, this.autoBuildTimer]) {
       if (timer) {
@@ -594,19 +689,21 @@ export class PreviewManager implements vscode.Disposable {
     }
     this.updateTimer = undefined;
     this.autoBuildTimer = undefined;
-    this.session?.dispose();
+    const previous = this.session;
     this.session = undefined;
+    previous?.dispose();
     this.pendingFrame = undefined;
     this.frameInFlight = false;
     clearTimeout(this.frameWatchdog);
     this.frameWatchdog = undefined;
+    return previous;
   }
 
   private onSaved(document: vscode.TextDocument): void {
     if (!this.target || !/\.(cs|csproj|resx)$/i.test(document.uri.path)) {
       return;
     }
-    const dirs = [this.target.owner.dirUri.fsPath, this.target.host.dirUri.fsPath].map((d) => d.toLowerCase() + path.sep);
+    const dirs = [this.target.owner.dirUri.fsPath, this.target.host.dirUri.fsPath].map((d) => d.replace(/[\\/]+$/, '').toLowerCase() + path.sep);
     if (!dirs.some((dir) => document.uri.fsPath.toLowerCase().startsWith(dir))) {
       return;
     }
@@ -623,21 +720,27 @@ export class PreviewManager implements vscode.Disposable {
     }
     this.autoBuildTimer = setTimeout(() => {
       this.autoBuildTimer = undefined;
-      void this.backgroundBuild();
+      void this.backgroundBuild().catch((error) => this.logger.error('Preview background build failed', error));
     }, AUTO_BUILD_DELAY_MS);
   }
 
   private async backgroundBuild(): Promise<void> {
     const target = this.target;
-    if (!target || this.building || this.starting) {
+    if (!target || this.building || this.starting || this.disposed || !vscode.workspace.isTrusted) {
       return;
     }
+    const gen = this.generation;
     const ok = await this.build(target);
+    if (this.disposed || gen !== this.generation || this.target !== target) {
+      return;
+    }
     if (ok || (await exists(vscode.Uri.file(target.targetPath)))) {
       try {
-        await this.launch(target);
+        await this.launch(target, gen);
       } catch (error) {
-        this.reportSetupError(error);
+        if (!this.disposed && gen === this.generation) {
+          this.reportSetupError(error);
+        }
       }
     }
   }
@@ -651,7 +754,9 @@ export class PreviewManager implements vscode.Disposable {
     }
     this.updateTimer = setTimeout(() => {
       this.updateTimer = undefined;
-      void this.prepareTranslations().then(() => this.sendXaml());
+      void this.prepareTranslations()
+        .then(() => this.sendXaml())
+        .catch((error) => this.logger.error('Preview update failed', error));
     }, UPDATE_DELAY_MS);
   }
 
@@ -677,9 +782,21 @@ export class PreviewManager implements vscode.Disposable {
   private async includes(target: PreviewTarget, used: ReadonlySet<string>): Promise<ResourceIncludeRef[]> {
     const result: ResourceIncludeRef[] = (await this.registry.unmergedThemes(used)).map((theme) => ({ source: theme.source, kind: theme.fileKind }));
     for (const entry of config.section(target.owner.uri).get<string[]>('preview.globalResources', [])) {
-      const relative = entry.replace(/\\/g, '/').replace(/^\/+/, '');
-      if (!relative) continue;
-      const uri = vscode.Uri.joinPath(target.owner.dirUri, ...relative.split('/'));
+      const segments = entry
+        .replace(/\\/g, '/')
+        .split('/')
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0 && s !== '.');
+      if (segments.length === 0 || segments.some((s) => s === '..')) {
+        this.logger.warn(`Preview: rejected invalid global resource path '${entry}'.`);
+        continue;
+      }
+      const relative = segments.join('/');
+      const uri = vscode.Uri.joinPath(target.owner.dirUri, ...segments);
+      if (relativeUriPath(target.owner.dirUri, uri) === undefined) {
+        this.logger.warn(`Preview: global resource '${entry}' escapes the project folder.`);
+        continue;
+      }
       if (!(await exists(uri))) {
         this.logger.warn(`Preview: global resource ${relative} not found in ${target.owner.name}.`);
         continue;
@@ -691,10 +808,11 @@ export class PreviewManager implements vscode.Disposable {
   }
 
   private async sendXaml(): Promise<void> {
+    const seq = ++this.xamlSequence;
     const session = this.session;
     const target = this.target;
     const source = this.source;
-    if (!session?.isRunning || !target || !source) {
+    if (!session?.isRunning || !target || !source || this.disposed) {
       return;
     }
     const controls = new Map((await this.registry.controls()).map((c) => [c.fullName, c]));
@@ -758,8 +876,14 @@ export class PreviewManager implements vscode.Disposable {
       className: this.resourceClass,
       wrapContent: source.kind === 'document' ? await this.rootContentWrappable(xaml) : true,
     });
+    if (this.disposed || seq !== this.xamlSequence || this.session !== session || !session.isRunning) {
+      return;
+    }
     session.update(finalXaml, this.assemblyPath ?? target.ownerAssemblyPath, projectPath);
     const items = await this.wireframeItems(wireframes);
+    if (this.disposed || seq !== this.xamlSequence) {
+      return;
+    }
     this.post({ type: 'wireframes', items });
     this.stateEmitter.fire({ kind: 'wireframes', items });
   }
@@ -792,13 +916,20 @@ export class PreviewManager implements vscode.Disposable {
       if (!reason || (!used.has(control.fullName) && this.source?.kind !== 'control')) {
         continue;
       }
-      const document = await vscode.workspace.openTextDocument(control.uri);
       const lineFromReason = /line (\d+)/.exec(reason);
+      let line = lineFromReason ? Number(lineFromReason[1]) : 1;
+      if (!lineFromReason) {
+        try {
+          line = lineColumnAt(await readText(control.uri), control.offset).line;
+        } catch {
+          line = 1;
+        }
+      }
       items.push({
         name: control.name,
         reason,
         file: control.uri.fsPath,
-        line: lineFromReason ? Number(lineFromReason[1]) : document.positionAt(control.offset).line + 1,
+        line,
       });
     }
     return items;
@@ -869,8 +1000,9 @@ export class PreviewManager implements vscode.Disposable {
         this.frameDone();
         return;
       case 'settings': {
-        const cultureChanged = message.settings.culture !== this.settings.culture;
-        this.settings = message.settings;
+        const sanitized = sanitizePreviewSettings(message.settings, this.settings);
+        const cultureChanged = sanitized.culture !== this.settings.culture;
+        this.settings = sanitized;
         await this.context.workspaceState.update(SETTINGS_KEY, this.settings);
         if (cultureChanged) {
           this.translations = undefined;
@@ -882,13 +1014,47 @@ export class PreviewManager implements vscode.Disposable {
         this.scheduleUpdate();
         return;
       }
+      case 'pickCustomSize': {
+        const current = this.settings.customSize ? `${this.settings.customSize.width}x${this.settings.customSize.height}` : '1280x800';
+        const input = await vscode.window.showInputBox({
+          title: 'Custom Preview Resolution',
+          prompt: 'Enter width × height in device-independent pixels (e.g. 1280x800)',
+          value: current,
+          validateInput: (value) =>
+            /^\s*(\d{2,5})\s*[x×*, ]\s*(\d{2,5})\s*$/i.test(value) ? undefined : 'Enter dimensions like 1280x800 (width and height between 50 and 10000).',
+        });
+        const match = input ? /^\s*(\d{2,5})\s*[x×*, ]\s*(\d{2,5})\s*$/i.exec(input) : null;
+        if (match) {
+          await this.applySettings({
+            ...this.settings,
+            device: 'custom',
+            customSize: {
+              width: Math.max(50, Math.min(10_000, Number(match[1]))),
+              height: Math.max(50, Math.min(10_000, Number(match[2]))),
+            },
+          });
+        }
+        return;
+      }
       case 'rebuild':
         await this.rebuild();
         return;
       case 'openLocation': {
-        const uri = message.file ? vscode.Uri.file(message.file) : this.source ? sourceUri(this.source) : undefined;
+        let uri: vscode.Uri | undefined;
+        if (typeof message.file === 'string' && message.file.length > 0) {
+          const candidate = vscode.Uri.file(message.file);
+          if (vscode.workspace.getWorkspaceFolder(candidate)) {
+            uri = candidate;
+          } else {
+            this.logger.warn(`Preview refused to open file outside workspace: ${message.file}`);
+          }
+        } else if (this.source) {
+          uri = sourceUri(this.source);
+        }
         if (uri) {
-          const position = new vscode.Position(Math.max(0, message.line - 1), Math.max(0, (message.column ?? 1) - 1));
+          const line = Number.isFinite(message.line) ? Math.max(0, Math.trunc(message.line) - 1) : 0;
+          const columnIdx = Number.isFinite(message.column) ? Math.max(0, Math.trunc(message.column!) - 1) : 0;
+          const position = new vscode.Position(line, columnIdx);
           const column = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === uri.toString())?.viewColumn ?? vscode.ViewColumn.One;
           await vscode.window.showTextDocument(uri, { selection: new vscode.Range(position, position), viewColumn: column });
         }
@@ -904,7 +1070,7 @@ export class PreviewManager implements vscode.Disposable {
         }
         return;
       case 'pointer': {
-        const mods = message.modifiers.map((m) => MODIFIERS[m]);
+        const mods = parseModifiers(message.modifiers);
         if (message.buttons & 1) {
           mods.push(InputModifier.LeftMouseButton);
         }
@@ -912,21 +1078,71 @@ export class PreviewManager implements vscode.Disposable {
           mods.push(InputModifier.RightMouseButton);
         }
         const button = message.button === 0 ? MouseButton.Left : message.button === 2 ? MouseButton.Right : message.button === 1 ? MouseButton.Middle : MouseButton.None;
+        const x = Number.isFinite(message.x) ? message.x : 0;
+        const y = Number.isFinite(message.y) ? message.y : 0;
         const encoded =
           message.kind === 'move'
-            ? pointerMoved(message.x, message.y, mods)
+            ? pointerMoved(x, y, mods)
             : message.kind === 'down'
-              ? pointerPressed(button, message.x, message.y, mods)
-              : pointerReleased(button, message.x, message.y, mods);
+              ? pointerPressed(button, x, y, mods)
+              : pointerReleased(button, x, y, mods);
         this.session?.sendRaw(encoded);
         return;
       }
-      case 'wheel':
-        this.session?.sendRaw(scroll(message.x, message.y, message.deltaX, message.deltaY, message.modifiers.map((m) => MODIFIERS[m])));
+      case 'wheel': {
+        const mods = parseModifiers(message.modifiers);
+        const x = Number.isFinite(message.x) ? message.x : 0;
+        const y = Number.isFinite(message.y) ? message.y : 0;
+        const dx = Number.isFinite(message.deltaX) ? message.deltaX : 0;
+        const dy = Number.isFinite(message.deltaY) ? message.deltaY : 0;
+        this.session?.sendRaw(scroll(x, y, dx, dy, mods));
         return;
+      }
       case 'text':
-        this.session?.sendRaw(textInput(message.text));
+        if (typeof message.text === 'string') {
+          this.session?.sendRaw(textInput(message.text));
+        }
         return;
     }
   }
+}
+
+function parseModifiers(list: readonly PreviewModifier[] | undefined): InputModifier[] {
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  const result: InputModifier[] = [];
+  for (const mod of list as readonly PreviewModifier[]) {
+    if (typeof mod === 'string' && Object.prototype.hasOwnProperty.call(MODIFIERS, mod)) {
+      result.push(MODIFIERS[mod]);
+    }
+  }
+  return result;
+}
+
+function sanitizePreviewSettings(incoming: PreviewSettings, fallback: PreviewSettings): PreviewSettings {
+  const theme: PreviewTheme = incoming.theme === 'Light' || incoming.theme === 'Dark' || incoming.theme === 'Default' ? incoming.theme : fallback.theme;
+  const themeFamily: ThemeFamily =
+    incoming.themeFamily === 'Fluent' || incoming.themeFamily === 'Simple' || incoming.themeFamily === 'HighContrast'
+      ? incoming.themeFamily
+      : (fallback.themeFamily ?? 'Fluent');
+  const customSize =
+    incoming.customSize &&
+    Number.isFinite(incoming.customSize.width) &&
+    Number.isFinite(incoming.customSize.height) &&
+    incoming.customSize.width > 0 &&
+    incoming.customSize.height > 0
+      ? {
+          width: Math.max(50, Math.min(10_000, Math.round(incoming.customSize.width))),
+          height: Math.max(50, Math.min(10_000, Math.round(incoming.customSize.height))),
+        }
+      : fallback.customSize;
+  return {
+    theme,
+    themeFamily,
+    inspector: Boolean(incoming.inspector),
+    culture: typeof incoming.culture === 'string' ? incoming.culture : fallback.culture,
+    device: typeof incoming.device === 'string' ? incoming.device : fallback.device,
+    customSize,
+  };
 }

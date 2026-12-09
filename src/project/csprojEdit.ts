@@ -1,6 +1,7 @@
 // Minimal, formatting-preserving edits to project files. Pure module (no `vscode` import).
 
 import { detectIndentUnit, maskComments } from '../xaml/xmlText';
+import { escapeXmlAttribute, escapeXmlText } from '../xaml/xmlTokenizer';
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -13,12 +14,12 @@ function escapeRegExp(text: string): string {
  */
 export function makeDebugOnlyReference(csproj: string, packageId: string): string | undefined {
   const masked = maskComments(csproj);
-  const pattern = new RegExp(`<PackageReference\\b[^>]*\\bInclude\\s*=\\s*"${escapeRegExp(packageId)}"[^>]*?(/?)>`, 'i');
+  const pattern = new RegExp(`<PackageReference\\b[^>]*\\bInclude\\s*=\\s*(["'])${escapeRegExp(packageId)}\\1[^>]*?(/?)>`, 'i');
   const match = pattern.exec(masked);
   if (!match || match.index === undefined) {
     return undefined;
   }
-  if (match[1] !== '/') {
+  if (match[2] !== '/') {
     return csproj;
   }
   const eol = /\r?\n/.exec(csproj)?.[0] ?? '\n';
@@ -61,20 +62,23 @@ export function ensureResxDesignerItems(csproj: string, resxInclude: string, acc
   const generator = accessModifier === 'public' ? 'PublicResXFileCodeGenerator' : 'ResXFileCodeGenerator';
   const block = [
     `${unit}<ItemGroup>`,
-    `${unit}${unit}<EmbeddedResource Update="${normalized}">`,
+    `${unit}${unit}<EmbeddedResource Update="${escapeXmlAttribute(normalized)}">`,
     `${unit}${unit}${unit}<Generator>${generator}</Generator>`,
-    `${unit}${unit}${unit}<LastGenOutput>${baseName}.Designer.cs</LastGenOutput>`,
+    `${unit}${unit}${unit}<LastGenOutput>${escapeXmlText(baseName)}.Designer.cs</LastGenOutput>`,
     `${unit}${unit}</EmbeddedResource>`,
-    `${unit}${unit}<Compile Update="${designerInclude}">`,
+    `${unit}${unit}<Compile Update="${escapeXmlAttribute(designerInclude)}">`,
     `${unit}${unit}${unit}<DesignTime>True</DesignTime>`,
     `${unit}${unit}${unit}<AutoGen>True</AutoGen>`,
-    `${unit}${unit}${unit}<DependentUpon>${fileName}</DependentUpon>`,
+    `${unit}${unit}${unit}<DependentUpon>${escapeXmlText(fileName)}</DependentUpon>`,
     `${unit}${unit}</Compile>`,
     `${unit}</ItemGroup>`,
     '',
   ].join(eol);
   const lineStart = csproj.lastIndexOf('\n', projectClose.index - 1) + 1;
-  return csproj.slice(0, lineStart) + eol + block + csproj.slice(lineStart);
+  if (/^[ \t]*$/.test(csproj.slice(lineStart, projectClose.index))) {
+    return csproj.slice(0, lineStart) + eol + block + csproj.slice(lineStart);
+  }
+  return csproj.slice(0, projectClose.index) + eol + block + csproj.slice(projectClose.index);
 }
 
 export interface DevToolsPackage {

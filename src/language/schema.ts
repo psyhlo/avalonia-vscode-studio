@@ -50,7 +50,7 @@ export class AvaloniaSchema {
   }
 
   type(name: string): SchemaType | undefined {
-    return this.data.types[name];
+    return Object.prototype.hasOwnProperty.call(this.data.types, name) ? this.data.types[name] : undefined;
   }
 
   /** The type and its base types, most derived first. */
@@ -119,7 +119,9 @@ export class AvaloniaSchema {
         }
       }
     }
-    this.attributeCache.set(typeName, result);
+    if (Object.prototype.hasOwnProperty.call(this.data.types, typeName)) {
+      this.attributeCache.set(typeName, result);
+    }
     return result;
   }
 
@@ -144,7 +146,8 @@ export class AvaloniaSchema {
   }
 
   enumValues(typeName: string): readonly string[] | undefined {
-    return this.data.enums[typeName.replace(/\?$/, '')];
+    const bare = typeName.replace(/\?$/, '');
+    return Object.prototype.hasOwnProperty.call(this.data.enums, bare) ? this.data.enums[bare] : undefined;
   }
 
   pseudoClasses(typeName: string): string[] {

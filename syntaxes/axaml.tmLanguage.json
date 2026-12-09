@@ -160,6 +160,11 @@
         "1": { "name": "punctuation.section.embedded.end.axaml" }
       },
       "patterns": [
+        {
+          "name": "string.quoted.single.axaml",
+          "begin": "'",
+          "end": "'"
+        },
         { "include": "#markup-extension" },
         {
           "match": "([\\w.:()\\[\\]#$^]+)\\s*(=)",
@@ -171,11 +176,6 @@
         {
           "match": ",",
           "name": "punctuation.separator.arguments.axaml"
-        },
-        {
-          "name": "string.quoted.single.axaml",
-          "begin": "'",
-          "end": "'"
         },
         {
           "match": "\\b(True|False|true|false|OneWay|TwoWay|OneTime|OneWayToSource|Default|Self|TemplatedParent|FindAncestor|null|x:Null)\\b",

@@ -21,13 +21,22 @@ export async function isDirectory(uri: vscode.Uri): Promise<boolean> {
   }
 }
 
+function sameUri(a: vscode.Uri, b: vscode.Uri): boolean {
+  if (a.scheme === 'file' && b.scheme === 'file') {
+    const pa = path.resolve(a.fsPath);
+    const pb = path.resolve(b.fsPath);
+    return process.platform === 'win32' ? pa.toLowerCase() === pb.toLowerCase() : pa === pb;
+  }
+  return a.toString() === b.toString();
+}
+
 /** Reads a text file, preferring the content of an open (possibly dirty) editor. */
 export async function readText(uri: vscode.Uri): Promise<string> {
-  const open = vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === uri.toString());
+  const open = vscode.workspace.textDocuments.find((doc) => sameUri(doc.uri, uri));
   if (open) {
     return open.getText();
   }
-  return decoder.decode(await vscode.workspace.fs.readFile(uri)).replace(/^﻿/, '');
+  return decoder.decode(await vscode.workspace.fs.readFile(uri)).replace(/^\uFEFF/, '');
 }
 
 export async function writeText(uri: vscode.Uri, content: string): Promise<void> {

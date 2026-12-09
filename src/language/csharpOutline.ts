@@ -115,21 +115,26 @@ export function outlineCSharp(source: string): ClassInfo[] {
 
     // class/record/struct/interface declarations
     if (t.kind === 'identifier' && (t.text === 'class' || t.text === 'record' || t.text === 'struct' || t.text === 'interface') && tokens[i + 1]?.kind === 'identifier') {
-      const nameToken = tokens[i + 1].text === 'class' || tokens[i + 1].text === 'struct' ? tokens[i + 2] : tokens[i + 1];
+      const nameIndex = tokens[i + 1].text === 'class' || tokens[i + 1].text === 'struct' ? i + 2 : i + 1;
+      const nameToken = tokens[nameIndex];
       if (!nameToken || nameToken.kind !== 'identifier') {
         continue;
       }
-      let j = tokens.indexOf(nameToken) + 1;
+      let j = nameIndex + 1;
       const baseTypes: string[] = [];
       // Skip generic parameters and primary constructor.
       let angle = 0;
       let paren = 0;
       let inBases = false;
+      let inWhere = false;
       let current = '';
       for (; j < tokens.length; j++) {
         const x = tokens[j].text;
         if (x === '{' || x === ';') {
           break;
+        }
+        if (inWhere) {
+          continue;
         }
         if (x === '<') angle++;
         else if (x === '>') angle--;
@@ -144,7 +149,8 @@ export function outlineCSharp(source: string): ClassInfo[] {
           continue;
         }
         if (x === 'where') {
-          break;
+          inWhere = true;
+          continue;
         }
         if (inBases) {
           if (x === ',') {
@@ -161,13 +167,15 @@ export function outlineCSharp(source: string): ClassInfo[] {
       const info: ClassInfo = {
         name: nameToken.text,
         namespace: currentNamespace(),
-        baseTypes: baseTypes.map((b) => b.replace(/^global::/, '').split('.').pop()!.replace(/<.*$/, '')),
+        baseTypes: baseTypes.map((b) => b.replace(/^global::/, '').replace(/<.*$/, '').split('.').pop()!),
         offset: nameToken.start,
         members: [],
       };
       classes.push(info);
-      // Members belong to the class body that starts at the next `{`.
-      classStack.push({ info, depth: depth + 1 });
+      // Only push onto classStack when the declaration actually has a `{ ... }` body (not `record Foo(int X);`).
+      if (tokens[j]?.text === '{') {
+        classStack.push({ info, depth: depth + 1 });
+      }
       i = j - 1;
       pendingAttributes = [];
       continue;

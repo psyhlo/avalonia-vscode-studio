@@ -43,8 +43,12 @@ export class StatusBarManager implements vscode.Disposable {
   }
 
   private async refreshDefaultCulture(): Promise<void> {
-    const set = (await this.localization.resolveAll()).find((s) => s.initialized);
-    this.defaultCulture = set?.defaultCulture ?? 'default';
+    try {
+      const set = (await this.localization.resolveAll()).find((s) => s.initialized);
+      this.defaultCulture = set?.defaultCulture ?? 'default';
+    } catch {
+      // Best-effort refresh; keep the previous default culture on transient read errors.
+    }
     this.update();
   }
 

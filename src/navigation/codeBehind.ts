@@ -1,10 +1,11 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { isMarkupPath } from '../constants';
 import { majorVersion, supportsFileScopedNamespaces } from '../project/msbuild';
 import type { ProjectService } from '../project/ProjectService';
 import { generateCodeBehind, withEol } from '../scaffolding/templates';
 import { config } from '../util/config';
-import { splitQualifiedName } from '../util/naming';
+import { isValidIdentifier, isValidNamespace, splitQualifiedName } from '../util/naming';
 import { detectEol, displayPath, exists, readText, writeText } from '../util/workspace';
 import { clrNamespaceOf, codeBehindCandidates, parseAxamlRoot } from '../xaml/xmlText';
 
@@ -26,8 +27,13 @@ export async function toggleCodeBehind(projects: ProjectService, resource?: vsco
     }
   }
 
-  if (!/\.(axaml|xaml|paml)$/i.test(uri.path)) {
+  if (!isMarkupPath(uri.path)) {
     void vscode.window.showInformationMessage(`No AXAML file matches ${path.posix.basename(uri.path)}.`);
+    return;
+  }
+
+  if (uri.scheme !== 'file') {
+    void vscode.window.showInformationMessage('Creating a code-behind file is only supported for local workspace files.');
     return;
   }
 
@@ -35,6 +41,12 @@ export async function toggleCodeBehind(projects: ProjectService, resource?: vsco
   const root = parseAxamlRoot(text);
   if (!root?.xClass) {
     void vscode.window.showInformationMessage(`${path.posix.basename(uri.path)} has no x:Class, so it has no code-behind.`);
+    return;
+  }
+
+  const { namespace, name } = splitQualifiedName(root.xClass.trim());
+  if (!isValidIdentifier(name) || (namespace.length > 0 && !isValidNamespace(namespace))) {
+    void vscode.window.showWarningMessage(`x:Class "${root.xClass}" is not a valid C# type name.`);
     return;
   }
 
@@ -46,7 +58,6 @@ export async function toggleCodeBehind(projects: ProjectService, resource?: vsco
   }
 
   const project = await projects.findProjectForUri(uri);
-  const { namespace, name } = splitQualifiedName(root.xClass);
   const fileScopedSetting = config.fileScopedNamespaces(uri);
   const fileScoped =
     fileScopedSetting === 'always' || (fileScopedSetting === 'auto' && (project ? supportsFileScopedNamespaces(project) : true));

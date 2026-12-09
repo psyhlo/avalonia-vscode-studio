@@ -9,6 +9,7 @@ export interface PackageReference {
   readonly name: string;
   readonly version?: string;
   readonly condition?: string;
+  readonly isUpdate?: boolean;
 }
 
 export interface MsBuildDocument {
@@ -125,9 +126,17 @@ function textOf(node: unknown): string | undefined {
   return undefined;
 }
 
+function replaceSelfReference(value: string, lowerName: string, previous: string | undefined): string {
+  if (previous === undefined || !value.includes('$(')) {
+    return value;
+  }
+  const escaped = lowerName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return value.replace(new RegExp(`\\$\\(${escaped}\\)`, 'gi'), () => previous);
+}
+
 /** Parses an MSBuild XML document (`.csproj`, `Directory.Build.props`, `Directory.Packages.props`). */
 export function parseMsBuildXml(xml: string): MsBuildDocument {
-  const parsed = parser.parse(xml.replace(/^﻿/, '')) as XmlNode;
+  const parsed = parser.parse(xml.replace(/^\uFEFF/, '')) as XmlNode;
   const project = (parsed.Project ?? {}) as XmlNode;
 
   const properties = new Map<string, string>();
@@ -146,8 +155,11 @@ export function parseMsBuildXml(xml: string): MsBuildDocument {
         if (value === undefined) {
           continue;
         }
+        const lower = key.toLowerCase();
         const conditional = groupConditional || attribute(entry, 'Condition') !== undefined;
-        (conditional ? conditionalProperties : properties).set(key.toLowerCase(), value);
+        const target = conditional ? conditionalProperties : properties;
+        const prev = target.get(lower) ?? (conditional ? properties.get(lower) : undefined);
+        target.set(lower, replaceSelfReference(value, lower, prev));
       }
     }
   }
@@ -161,7 +173,9 @@ export function parseMsBuildXml(xml: string): MsBuildDocument {
     }
     const groupCondition = attribute(group, 'Condition');
     for (const item of asArray(group.PackageReference as XmlNode | XmlNode[])) {
-      const name = attribute(item, 'Include') ?? attribute(item, 'Update');
+      const include = attribute(item, 'Include');
+      const update = attribute(item, 'Update');
+      const name = include ?? update;
       if (!name) {
         continue;
       }
@@ -169,6 +183,7 @@ export function parseMsBuildXml(xml: string): MsBuildDocument {
         name,
         version: attribute(item, 'VersionOverride') ?? attribute(item, 'Version') ?? childText(item, 'Version'),
         condition: attribute(item, 'Condition') ?? groupCondition,
+        isUpdate: include === undefined && update !== undefined,
       });
     }
     for (const item of asArray(group.PackageVersion as XmlNode | XmlNode[])) {
@@ -196,37 +211,78 @@ export function parseMsBuildXml(xml: string): MsBuildDocument {
   };
 }
 
+const MAX_EXPANSION_DEPTH = 8;
+const MAX_EXPANSION_STEPS = 200;
+const MAX_EXPANSION_LENGTH = 8192;
+
 /** Expands `$(Property)` references. Unknown properties are left untouched. */
 export function expandProperties(value: string, lookup: (name: string) => string | undefined, depth = 0): string {
-  if (depth > 8 || !value.includes('$(')) {
+  return expandPropertiesBounded(value, lookup, depth, new Set(), { steps: 0 });
+}
+
+function expandPropertiesBounded(
+  value: string,
+  lookup: (name: string) => string | undefined,
+  depth: number,
+  visiting: Set<string>,
+  state: { steps: number },
+): string {
+  if (depth > MAX_EXPANSION_DEPTH || !value.includes('$(') || value.length > MAX_EXPANSION_LENGTH) {
     return value;
   }
-  return value.replace(/\$\(([A-Za-z_][\w.-]*)\)/g, (match, name: string) => {
-    const resolved = lookup(name.toLowerCase());
-    return resolved === undefined ? match : expandProperties(resolved, lookup, depth + 1);
-  });
+  let result = '';
+  let lastIndex = 0;
+  for (const match of value.matchAll(/\$\(([A-Za-z_][\w.-]*)\)/g)) {
+    const start = match.index!;
+    result += value.slice(lastIndex, start);
+    lastIndex = start + match[0].length;
+    if (state.steps >= MAX_EXPANSION_STEPS || result.length > MAX_EXPANSION_LENGTH) {
+      result += match[0];
+      continue;
+    }
+    const lower = match[1].toLowerCase();
+    if (visiting.has(lower)) {
+      result += match[0];
+      continue;
+    }
+    const resolved = lookup(lower);
+    if (resolved === undefined) {
+      result += match[0];
+      continue;
+    }
+    state.steps++;
+    visiting.add(lower);
+    const expanded = expandPropertiesBounded(resolved, lookup, depth + 1, visiting, state);
+    visiting.delete(lower);
+    if (result.length + expanded.length > MAX_EXPANSION_LENGTH) {
+      result += match[0];
+    } else {
+      result += expanded;
+    }
+  }
+  result += value.slice(lastIndex);
+  return result;
 }
 
 /** Combines a project with its implicit imports and computes the values tooling cares about. */
 export function evaluateProject(projectName: string, project: MsBuildDocument, imports: ImportedDocuments = {}): ProjectModel {
-  const docs = [imports.buildProps, project].filter((doc): doc is MsBuildDocument => doc !== undefined);
+  const docs = [imports.buildProps, imports.packagesProps, project].filter((doc): doc is MsBuildDocument => doc !== undefined);
 
   const builtIns = new Map<string, string>([['msbuildprojectname', projectName]]);
-  const lookup = (name: string): string | undefined => {
-    for (let i = docs.length - 1; i >= 0; i--) {
-      const value = docs[i].properties.get(name);
-      if (value !== undefined) {
-        return value;
-      }
+  const mergedProperties = new Map<string, string>();
+  const mergedConditionalProperties = new Map<string, string>();
+  for (const doc of docs) {
+    for (const [key, value] of doc.properties) {
+      mergedProperties.set(key, replaceSelfReference(value, key, mergedProperties.get(key)));
     }
-    for (let i = docs.length - 1; i >= 0; i--) {
-      const value = docs[i].conditionalProperties.get(name);
-      if (value !== undefined) {
-        return value;
-      }
+    for (const [key, value] of doc.conditionalProperties) {
+      const prev = mergedConditionalProperties.get(key) ?? mergedProperties.get(key);
+      mergedConditionalProperties.set(key, replaceSelfReference(value, key, prev));
     }
-    return builtIns.get(name);
-  };
+  }
+
+  const lookup = (name: string): string | undefined =>
+    mergedProperties.get(name) ?? mergedConditionalProperties.get(name) ?? builtIns.get(name);
   const property = (name: string): string | undefined => {
     const raw = lookup(name.toLowerCase());
     if (raw === undefined) {
@@ -243,6 +299,17 @@ export function evaluateProject(projectName: string, project: MsBuildDocument, i
   for (const doc of docs) {
     for (const ref of doc.packageReferences) {
       const key = ref.name.toLowerCase();
+      const existing = packages.get(key);
+      if (ref.isUpdate && existing) {
+        const version =
+          ref.version === undefined ? existing.version : expandProperties(ref.version, lookup).trim() || existing.version;
+        packages.set(key, {
+          name: existing.name,
+          version,
+          condition: ref.condition ?? existing.condition,
+        });
+        continue;
+      }
       const rawVersion = ref.version ?? centralVersions.get(key);
       const version = rawVersion === undefined ? undefined : expandProperties(rawVersion, lookup).trim() || undefined;
       packages.set(key, { name: ref.name, version, condition: ref.condition });

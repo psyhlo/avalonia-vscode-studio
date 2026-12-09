@@ -4,7 +4,18 @@
   "description": "Avalonia UI tooling for VS Code: live AXAML previewer, IntelliSense, scaffolding, MVVM refactorings and an end-to-end localization (i18n) suite.",
   "version": "0.1.2",
   "publisher": "avalonia-studio",
+  "author": {
+    "name": "Milen Simeonov"
+  },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/psyhlo/avalonia-vscode-studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/psyhlo/avalonia-vscode-studio/issues"
+  },
+  "homepage": "https://github.com/psyhlo/avalonia-vscode-studio#readme",
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -37,7 +48,9 @@
       "description": "Building, running and previewing projects executes code from the workspace and is disabled until the workspace is trusted.",
       "restrictedConfigurations": [
         "avalonia.dotnet.path",
-        "avalonia.preview.designerHostPath"
+        "avalonia.preview.designerHostPath",
+        "avalonia.i18n.translation.endpoint",
+        "avalonia.i18n.translation.model"
       ]
     }
   },
@@ -915,12 +928,14 @@
           "avalonia.i18n.translation.endpoint": {
             "type": "string",
             "default": "",
+            "scope": "application",
             "format": "uri",
             "markdownDescription": "OpenAI-compatible chat completions URL used by **Auto-translate** in the Translation Studio. Set it with the `Avalonia: Configure Auto-Translate…` command; the API key is kept in VS Code secret storage."
           },
           "avalonia.i18n.translation.model": {
             "type": "string",
             "default": "",
+            "scope": "application",
             "description": "Model name sent to the auto-translate endpoint."
           },
           "avalonia.inlayHints.localizedValues": {
@@ -1028,7 +1043,7 @@
     "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.webview.json",
     "test": "node esbuild.mjs --tests && node --test \"out/test/**/*.test.js\"",
     "test:integration": "npm run compile && node esbuild.mjs --integration && node test/integration/runTest.mjs",
-    "vsix": "vsce package --allow-missing-repository --skip-license"
+    "vsix": "vsce package"
   },
   "dependencies": {
     "fast-xml-parser": "^5.11.2"

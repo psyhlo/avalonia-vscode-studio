@@ -212,7 +212,8 @@ function tryLexString(source: string, start: number): Token | undefined {
     i++;
   }
   segments.push(source.slice(segmentStart, Math.min(i, length)));
-  let end = Math.min(i + 1, length);
+  // Do not consume a terminating newline when an unclosed non-verbatim string reaches EOL.
+  let end = i < length && source[i] === '"' ? i + 1 : Math.min(i, length);
   let utf8 = false;
   if (/^u8/i.test(source.slice(end, end + 2))) {
     utf8 = true;
@@ -235,6 +236,17 @@ function lexHole(source: string, start: number): { hole: InterpolationHole; end:
   const length = source.length;
   while (i < length) {
     const ch = source[i];
+    if (ch === '/' && source[i + 1] === '/') {
+      while (i < length && source[i] !== '\n') {
+        i++;
+      }
+      continue;
+    }
+    if (ch === '/' && source[i + 1] === '*') {
+      const commentEnd = source.indexOf('*/', i + 2);
+      i = commentEnd < 0 ? length : commentEnd + 2;
+      continue;
+    }
     const nested = tryLexString(source, i);
     if (nested) {
       i = nested.end;
@@ -242,10 +254,12 @@ function lexHole(source: string, start: number): { hole: InterpolationHole; end:
     }
     if (ch === "'") {
       i++;
-      while (i < length && source[i] !== "'") {
+      while (i < length && source[i] !== "'" && source[i] !== '\n') {
         i += source[i] === '\\' ? 2 : 1;
       }
-      i++;
+      if (i < length && source[i] === "'") {
+        i++;
+      }
       continue;
     }
     if (ch === '(' || ch === '[' || ch === '{') {
@@ -304,8 +318,10 @@ export function decodeCSharpSegment(segment: string, verbatim: boolean, interpol
         return '\x1b';
       case 'u':
       case 'U':
-      case 'x':
-        return String.fromCodePoint(parseInt(esc.slice(1), 16));
+      case 'x': {
+        const cp = parseInt(esc.slice(1), 16);
+        return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : esc;
+      }
       default:
         return esc;
     }

@@ -27,6 +27,7 @@ export class StartupProjectManager implements vscode.Disposable {
   private candidates: AvaloniaProject[] = [];
   private current: AvaloniaProject | undefined;
   private refreshing: Promise<void> | undefined;
+  private needsRefresh = false;
   private readonly changeEmitter = new vscode.EventEmitter<void>();
   private lastSelection = '';
 
@@ -80,9 +81,20 @@ export class StartupProjectManager implements vscode.Disposable {
     return stored && this.current.targetFrameworks.includes(stored) ? stored : this.current.targetFrameworks[0];
   }
 
-  /** Rediscovers projects. Concurrent calls share the same pass. */
+  /** Rediscovers projects. Concurrent calls coalesce and re-run once if invalidated mid-flight. */
   refresh(): Promise<void> {
-    this.refreshing ??= this.doRefresh().finally(() => (this.refreshing = undefined));
+    if (this.refreshing) {
+      this.needsRefresh = true;
+      return this.refreshing;
+    }
+    this.refreshing = (async () => {
+      do {
+        this.needsRefresh = false;
+        await this.doRefresh();
+      } while (this.needsRefresh);
+    })().finally(() => {
+      this.refreshing = undefined;
+    });
     return this.refreshing;
   }
 

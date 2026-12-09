@@ -1,5 +1,31 @@
 // Request building and response validation for LLM-based auto-translation. Pure module.
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+/**
+ * Validates that an endpoint URL uses HTTPS, or HTTP strictly on a local loopback host,
+ * preventing cleartext credential transmission and accidental SSRF.
+ */
+export function validateTranslationEndpoint(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return 'Enter an HTTPS URL (or http://localhost for a local model server).';
+  }
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return 'Enter a valid URL.';
+  }
+  if (url.protocol === 'https:') {
+    return undefined;
+  }
+  if (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname.toLowerCase())) {
+    return undefined;
+  }
+  return 'Use https:// for remote endpoints (http:// is allowed only for localhost / 127.0.0.1 / ::1).';
+}
+
 export interface TranslationBatch {
   readonly sourceCulture: string;
   readonly targetCulture: string;
@@ -35,23 +61,31 @@ export function parseChatResponse(body: unknown): Record<string, string> {
   if (typeof content !== 'string') {
     throw new Error('The translation endpoint returned no message content.');
   }
-  const start = content.indexOf('{');
-  const end = content.lastIndexOf('}');
+  // Prefer the contents of a fenced block if present so surrounding prose with `{...}` does not break parsing.
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(content);
+  const candidate = fenced ? fenced[1] : content;
+  const start = candidate.indexOf('{');
+  const end = candidate.lastIndexOf('}');
   if (start < 0 || end <= start) {
     throw new Error('The translation endpoint did not return a JSON object.');
   }
-  const parsed = JSON.parse(content.slice(start, end + 1)) as Record<string, unknown>;
+  const parsed = JSON.parse(candidate.slice(start, end + 1)) as unknown;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('The translation endpoint did not return a JSON object.');
+  }
   const result: Record<string, string> = {};
-  for (const [key, value] of Object.entries(parsed)) {
+  for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
     if (typeof value === 'string') {
-      result[key] = value;
+      Object.defineProperty(result, key, { value, enumerable: true, writable: true, configurable: true });
     }
   }
   return result;
 }
 
 function placeholders(text: string): string[] {
-  return [...text.matchAll(/\{\d+(?:,[^}:]*)?(?::[^}]*)?\}/g)].map((m) => m[0]).sort();
+  // Strip escaped literal braces (`{{` / `}}`) before matching composite format placeholders.
+  const unescaped = text.replace(/\{\{|\}\}/g, '');
+  return [...unescaped.matchAll(/\{\d+(?:,[^}:]*)?(?::[^}]*)?\}/g)].map((m) => m[0]).sort();
 }
 
 /** A translation is only accepted when it keeps exactly the same composite-format placeholders. */

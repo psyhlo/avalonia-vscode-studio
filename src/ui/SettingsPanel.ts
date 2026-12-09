@@ -10,6 +10,9 @@ interface ManifestProperty {
   description?: string;
   markdownDescription?: string;
   default?: unknown;
+  scope?: string;
+  minimum?: number;
+  maximum?: number;
 }
 
 /** Layout of the Settings UI; field metadata (types, enums, docs) comes from package.json. */
@@ -54,13 +57,16 @@ const humanize = (key: string) =>
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/^./, (c) => c.toUpperCase());
 
+const ALLOWED_KEYS = new Set(LAYOUT.flatMap((tab) => tab.sections.flatMap((section) => section.keys.map((key) => `avalonia.${key}`))));
+
 /** Visual, tabbed editor for the `avalonia.*` settings, kept in sync with VS Code's configuration. */
 export class SettingsPanel implements vscode.Disposable {
   private static current: SettingsPanel | undefined;
   private readonly panel: vscode.WebviewPanel;
   private readonly disposables: vscode.Disposable[] = [];
-  private scope: 'user' | 'workspace' = vscode.workspace.workspaceFolders?.length ? 'workspace' : 'user';
+  private scope: 'user' | 'workspace' = vscode.workspace.workspaceFolders?.length && vscode.workspace.isTrusted ? 'workspace' : 'user';
   private ready = false;
+  private disposed = false;
   private pendingTab: SettingsTabId | undefined;
 
   static show(extensionUri: vscode.Uri, manifest: Record<string, unknown>, logger: Logger, tab?: SettingsTabId): void {
@@ -106,6 +112,10 @@ export class SettingsPanel implements vscode.Disposable {
   }
 
   dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
     SettingsPanel.current = undefined;
     vscode.Disposable.from(...this.disposables).dispose();
     this.panel.dispose();
@@ -116,20 +126,41 @@ export class SettingsPanel implements vscode.Disposable {
     return Object.assign({}, ...(contributes.configuration ?? []).map((section) => section.properties ?? {}));
   }
 
+  private restrictedKeys(): Set<string> {
+    const capabilities = (this.manifest.capabilities ?? {}) as { untrustedWorkspaces?: { restrictedConfigurations?: string[] } };
+    return new Set(capabilities.untrustedWorkspaces?.restrictedConfigurations ?? []);
+  }
+
+  private isUserOnly(fullKey: string, meta: ManifestProperty | undefined): boolean {
+    if (meta?.scope === 'application' || meta?.scope === 'machine') {
+      return true;
+    }
+    return !vscode.workspace.isTrusted && this.restrictedKeys().has(fullKey);
+  }
+
   private field(key: string, meta: ManifestProperty | undefined): SettingField {
+    const fullKey = `avalonia.${key}`;
     const section = vscode.workspace.getConfiguration('avalonia');
     const inspect = section.inspect(key);
     const type = Array.isArray(meta?.type) ? meta?.type[0] : meta?.type;
     const description = (meta?.markdownDescription ?? meta?.description ?? '').replace(/`#?([^`#]+)#?`/g, '$1');
+    const userOnly = this.isUserOnly(fullKey, meta);
+    const scopedValue =
+      this.scope === 'workspace' && !userOnly
+        ? (inspect?.workspaceValue ?? inspect?.globalValue ?? inspect?.defaultValue ?? meta?.default)
+        : (inspect?.globalValue ?? inspect?.defaultValue ?? meta?.default);
     return {
-      key: `avalonia.${key}`,
+      key: fullKey,
       label: humanize(key),
       description,
       type: meta?.enum ? 'enum' : type === 'boolean' ? 'boolean' : type === 'number' || type === 'integer' ? 'number' : type === 'array' ? 'list' : 'string',
       options: meta?.enum?.map((value, i) => ({ value, label: value, description: meta.enumDescriptions?.[i] })),
-      value: section.get(key),
+      value: scopedValue,
       defaultValue: inspect?.defaultValue ?? meta?.default,
       workspaceOverride: inspect?.workspaceValue !== undefined,
+      userOnly,
+      minimum: meta?.minimum,
+      maximum: meta?.maximum,
     };
   }
 
@@ -147,7 +178,7 @@ export class SettingsPanel implements vscode.Disposable {
   }
 
   private push(): void {
-    if (!this.ready) {
+    if (!this.ready || this.disposed) {
       return;
     }
     void this.panel.webview.postMessage({
@@ -158,11 +189,53 @@ export class SettingsPanel implements vscode.Disposable {
     } satisfies HostToSettings);
   }
 
-  private target(): vscode.ConfigurationTarget {
+  private target(fullKey: string, meta: ManifestProperty | undefined): vscode.ConfigurationTarget {
+    if (this.isUserOnly(fullKey, meta)) {
+      return vscode.ConfigurationTarget.Global;
+    }
     return this.scope === 'workspace' && vscode.workspace.workspaceFolders?.length ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
   }
 
+  private validateValue(meta: ManifestProperty, value: unknown): { ok: true; value: unknown } | { ok: false; reason: string } {
+    if (meta.enum) {
+      if (typeof value !== 'string' || !meta.enum.includes(value)) {
+        return { ok: false, reason: 'value is not in allowed enum options' };
+      }
+      return { ok: true, value };
+    }
+    const type = Array.isArray(meta.type) ? meta.type[0] : meta.type;
+    switch (type) {
+      case 'boolean':
+        return typeof value === 'boolean' ? { ok: true, value } : { ok: false, reason: 'expected boolean' };
+      case 'number':
+      case 'integer': {
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+          return { ok: false, reason: 'expected finite number' };
+        }
+        const normalized = type === 'integer' ? Math.trunc(value) : value;
+        if (meta.minimum !== undefined && normalized < meta.minimum) {
+          return { ok: false, reason: `must be >= ${meta.minimum}` };
+        }
+        if (meta.maximum !== undefined && normalized > meta.maximum) {
+          return { ok: false, reason: `must be <= ${meta.maximum}` };
+        }
+        return { ok: true, value: normalized };
+      }
+      case 'array':
+        if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
+          return { ok: false, reason: 'expected array of strings' };
+        }
+        return { ok: true, value };
+      case 'string':
+      default:
+        return typeof value === 'string' ? { ok: true, value } : { ok: false, reason: 'expected string' };
+    }
+  }
+
   private async handle(message: SettingsToHost): Promise<void> {
+    if (this.disposed) {
+      return;
+    }
     try {
       switch (message.type) {
         case 'ready':
@@ -172,13 +245,40 @@ export class SettingsPanel implements vscode.Disposable {
             void this.panel.webview.postMessage({ type: 'show', tab: this.pendingTab } satisfies HostToSettings);
           }
           return;
-        case 'set':
-          await vscode.workspace.getConfiguration().update(message.key, message.value, this.target());
+        case 'set': {
+          if (typeof message.key !== 'string' || !ALLOWED_KEYS.has(message.key)) {
+            this.logger.warn(`SettingsPanel rejected unknown setting key: ${String(message.key)}`);
+            return;
+          }
+          const meta = this.properties()[message.key];
+          if (!meta) {
+            return;
+          }
+          const validated = this.validateValue(meta, message.value);
+          if (!validated.ok) {
+            this.logger.warn(`SettingsPanel rejected invalid value for ${message.key}: ${validated.reason}`);
+            this.push();
+            return;
+          }
+          await vscode.workspace.getConfiguration().update(message.key, validated.value, this.target(message.key, meta));
           return;
-        case 'reset':
-          await vscode.workspace.getConfiguration().update(message.key, undefined, this.target());
+        }
+        case 'reset': {
+          if (typeof message.key !== 'string' || !ALLOWED_KEYS.has(message.key)) {
+            this.logger.warn(`SettingsPanel rejected unknown setting key on reset: ${String(message.key)}`);
+            return;
+          }
+          const meta = this.properties()[message.key];
+          if (!meta) {
+            return;
+          }
+          await vscode.workspace.getConfiguration().update(message.key, undefined, this.target(message.key, meta));
           return;
+        }
         case 'scope':
+          if (message.scope !== 'user' && message.scope !== 'workspace') {
+            return;
+          }
           this.scope = message.scope;
           this.push();
           return;

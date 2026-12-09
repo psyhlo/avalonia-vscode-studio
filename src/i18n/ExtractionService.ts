@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { config } from '../util/config';
 import type { Logger } from '../util/logger';
-import { displayPath, readText } from '../util/workspace';
+import { displayPath, readText, relativeUriPath } from '../util/workspace';
 import { lineColumnAt } from '../xaml/xmlTokenizer';
 import { parseAxamlRoot } from '../xaml/xmlText';
 import type { CustomControlRegistry } from '../controls/CustomControlRegistry';
@@ -47,7 +47,7 @@ export class ExtractionService {
     return (
       set.files.some((f) => f.uri.toString() === uri.toString()) ||
       /\.(Designer|g|g\.i)\.cs$/i.test(name) ||
-      (name === `${LOCALIZER_CLASS}.cs` && uri.path.startsWith(set.dirUri.path))
+      (name === `${LOCALIZER_CLASS}.cs` && relativeUriPath(set.dirUri, uri) !== undefined)
     );
   }
 
@@ -85,8 +85,9 @@ export class ExtractionService {
       }
       const text = await readText(file);
       const view = path.posix.basename(file.path).split('.')[0];
-      const root = parseAxamlRoot(text);
-      const candidates: Candidate[] = isMarkupPath(file.path)
+      const markup = isMarkupPath(file.path);
+      const root = markup ? parseAxamlRoot(text) : undefined;
+      const candidates: Candidate[] = markup
         ? scanAxaml(text, attributes.length > 0 ? attributes : DEFAULT_LOCALIZABLE_ATTRIBUTES, (element) => {
             const fullName = root ? elementFullName(element, root.namespaces) : undefined;
             return fullName ? stringProps.get(fullName) : undefined;
@@ -191,12 +192,12 @@ export class ExtractionService {
       extracted += list.length;
     }
 
-    // Resources: only keys whose source rewrite is applied.
-    const changes = [...newValues].filter(([key]) => appliedKeys.has(key)).map(([key, value]) => ({ culture: '', key, value }));
-    await this.localization.applyChanges(ready, changes);
+    // Apply source edits first so a rejected edit does not leave orphaned keys in resources.
     if (touched.length > 0 && !(await vscode.workspace.applyEdit(edit))) {
       throw new Error('VS Code rejected the source edits.');
     }
+    const changes = [...newValues].filter(([key]) => appliedKeys.has(key)).map(([key, value]) => ({ culture: '', key, value }));
+    await this.localization.applyChanges(ready, changes);
     await Promise.all(touched.map(async (uri) => (await vscode.workspace.openTextDocument(uri)).save()));
 
     this.logger.info(`Extracted ${extracted} string(s) from ${touched.length} file(s) into ${ready.baseName}.${ready.format}.`);

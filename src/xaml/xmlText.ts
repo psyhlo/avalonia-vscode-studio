@@ -57,7 +57,7 @@ export function parseAxamlRoot(text: string): AxamlRootInfo | undefined {
     }
   }
 
-  const xPrefix = [...namespaces].find(([, uri]) => uri === 'http://schemas.microsoft.com/winfx/2006/xaml')?.[0] ?? 'x';
+  const xPrefix = [...namespaces].find(([p, uri]) => p.length > 0 && uri === 'http://schemas.microsoft.com/winfx/2006/xaml')?.[0] ?? 'x';
   return {
     prefix,
     localName,
@@ -94,8 +94,10 @@ export function decodeXmlEntities(text: string): string {
         return '"';
       case 'apos':
         return "'";
-      default:
-        return String.fromCodePoint(name.startsWith('#x') ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10));
+      default: {
+        const codePoint = name.startsWith('#x') ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+        return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _entity;
+      }
     }
   });
 }

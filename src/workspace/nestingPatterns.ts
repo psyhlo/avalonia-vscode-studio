@@ -14,7 +14,7 @@ export function missingPatterns(
 ): Record<string, string> {
   const result: Record<string, string> = {};
   for (const [key, value] of Object.entries(wanted)) {
-    if (!effective || !(key in effective)) {
+    if (!effective || !Object.prototype.hasOwnProperty.call(effective, key)) {
       result[key] = value;
     }
   }

@@ -114,7 +114,7 @@ export function transformForPreview(source: string, options: PreviewTransformOpt
           start--;
         }
         edits.push({ start, end: contentAttribute.valueEnd + 1, newText: '' });
-        const inner = `<ContentControl Content="${contentAttribute.rawValue}"/>`;
+        const inner = `<ContentControl Content="${escapeXmlAttribute(decodeXmlEntities(contentAttribute.rawValue))}"/>`;
         if (root.selfClosing) {
           edits.push({ start: root.end - 2, end: root.end, newText: `>${wrapped(inner, options.theme)}</${root.name}>` });
         } else {
@@ -131,15 +131,16 @@ export function transformForPreview(source: string, options: PreviewTransformOpt
 function substituteTranslations(xaml: string, translate: (key: string) => string | undefined, cls: string): string {
   const edits: TextEdit[] = [];
   const tokens = tokenizeXml(xaml);
+  const escapedCls = cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const staticPattern = new RegExp(`^\\{x:Static\\s+\\w+:${escapedCls}\\.([\\p{L}\\p{N}_]+)\\s*\\}$`, 'u');
+  const resourcePattern = /^\{(?:DynamicResource|StaticResource)\s+(?:ResourceKey\s*=\s*)?([\p{L}\p{N}_.]+)\s*\}$/u;
   for (const token of tokens) {
     if (token.type !== 'startTag') {
       continue;
     }
     for (const attr of token.attributes) {
       const value = decodeXmlEntities(attr.rawValue).trim();
-      const match =
-        new RegExp(`^\\{x:Static\\s+\\w+:${cls}\\.(\\w+)\\s*\\}$`).exec(value) ??
-        /^\{(?:DynamicResource|StaticResource)\s+(?:ResourceKey\s*=\s*)?([\w.]+)\s*\}$/.exec(value);
+      const match = staticPattern.exec(value) ?? resourcePattern.exec(value);
       const translated = match ? translate(match[1]) : undefined;
       if (translated !== undefined && attr.quote) {
         const literal = /^\s*\{/.test(translated) ? `{}${translated}` : translated;

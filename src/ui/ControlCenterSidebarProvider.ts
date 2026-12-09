@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { Commands, PENDING_COMMANDS } from '../constants';
+import { Commands } from '../constants';
 import type { LocalizationService } from '../i18n/LocalizationService';
 import type { HomeState, HomeToHost, HostToHome } from '../i18n/protocol';
 import type { PreviewManager } from '../preview/PreviewManager';
@@ -20,7 +20,9 @@ export class ControlCenterSidebarProvider implements vscode.WebviewViewProvider,
 
   private view: vscode.WebviewView | undefined;
   private readonly disposables: vscode.Disposable[] = [];
+  private viewDisposables: vscode.Disposable[] = [];
   private refreshTimer: NodeJS.Timeout | undefined;
+  private disposed = false;
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -41,23 +43,49 @@ export class ControlCenterSidebarProvider implements vscode.WebviewViewProvider,
   }
 
   dispose(): void {
+    this.disposed = true;
+    if (this.refreshTimer) {
+      clearTimeout(this.refreshTimer);
+      this.refreshTimer = undefined;
+    }
+    vscode.Disposable.from(...this.viewDisposables).dispose();
+    this.viewDisposables = [];
     vscode.Disposable.from(...this.disposables).dispose();
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
+    vscode.Disposable.from(...this.viewDisposables).dispose();
+    this.viewDisposables = [];
     this.view = view;
     view.webview.options = { enableScripts: true, localResourceRoots: webviewRoots(this.extensionUri) };
     view.webview.html = webviewHtml(view.webview, this.extensionUri, 'home', 'Avalonia Control Center');
-    view.webview.onDidReceiveMessage((message: HomeToHost) => void this.handle(message), undefined, this.disposables);
-    view.onDidChangeVisibility(() => view.visible && this.refresh(), undefined, this.disposables);
+    view.webview.onDidReceiveMessage((message: HomeToHost) => void this.handle(message), undefined, this.viewDisposables);
+    view.onDidChangeVisibility(() => view.visible && this.refresh(), undefined, this.viewDisposables);
+    view.onDidDispose(
+      () => {
+        if (this.view === view) {
+          this.view = undefined;
+        }
+        vscode.Disposable.from(...this.viewDisposables).dispose();
+        this.viewDisposables = [];
+      },
+      undefined,
+      this.viewDisposables,
+    );
   }
 
   /** Debounced state push. */
   refresh(): void {
+    if (this.disposed) {
+      return;
+    }
     if (this.refreshTimer) {
       clearTimeout(this.refreshTimer);
     }
-    this.refreshTimer = setTimeout(() => void this.push(), 150);
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = undefined;
+      void this.push();
+    }, 150);
   }
 
   private async handle(message: HomeToHost): Promise<void> {
@@ -111,6 +139,7 @@ export class ControlCenterSidebarProvider implements vscode.WebviewViewProvider,
           initialized: set.initialized,
           keys: table?.entries.size ?? 0,
           cultures: (table?.cultures ?? []).map((culture) => ({
+            code: culture,
             name: culture || set.defaultCulture,
             missing: [...table!.entries.values()].filter((entry) => !entry.values.get(culture)?.trim()).length,
           })),
@@ -120,12 +149,15 @@ export class ControlCenterSidebarProvider implements vscode.WebviewViewProvider,
         }
       }
 
+      if (this.disposed || !this.view) {
+        return;
+      }
+
       const settings = this.preview.currentSettings;
       const state: HomeState = {
         hasProject: projects.length > 0,
         startup: startup ? { name: startup.name, framework, avaloniaVersion: startup.avaloniaVersion, platform: platformOf(framework ?? '') } : undefined,
         localization,
-        pending: [...PENDING_COMMANDS.keys()],
         trusted: vscode.workspace.isTrusted,
         projects: this.startup.executableProjects.map((p) => ({ id: p.uri.toString(), name: p.name, platform: platformOf(p.targetFrameworks[0] ?? '') })),
         startupId: startup?.uri.toString(),

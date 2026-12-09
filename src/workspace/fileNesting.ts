@@ -20,7 +20,8 @@ export async function configureFileNesting(context: vscode.ExtensionContext, log
     }
     return;
   }
-  if (!interactive && context.globalState.get<boolean>(StateKeys.fileNestingApplied)) {
+  const stateStore = mode === 'workspace' ? context.workspaceState : context.globalState;
+  if (!interactive && stateStore.get<boolean>(StateKeys.fileNestingApplied)) {
     return;
   }
   if (mode === 'workspace' && !vscode.workspace.workspaceFolders?.length) {
@@ -55,7 +56,7 @@ export async function configureFileNesting(context: vscode.ExtensionContext, log
     }
   }
 
-  await context.globalState.update(StateKeys.fileNestingApplied, true);
+  await stateStore.update(StateKeys.fileNestingApplied, true);
 
   if (changes.length > 0) {
     const where = target === vscode.ConfigurationTarget.Global ? 'user' : 'workspace';

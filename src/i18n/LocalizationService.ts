@@ -18,7 +18,7 @@ import {
   renameDictionaryEntry,
   setDictionaryValue,
 } from './axamlStrings';
-import { cultureFromFileName } from './cultures';
+import { cultureFromFileName, isValidCultureName } from './cultures';
 import { findUsages } from './refactor';
 import { createResx, generateDesigner, parseDesigner, parseResx, removeResxEntry, renameResxEntry, setResxValue } from './resx';
 import type { LocalizationFormat, LocalizationTarget } from './types';
@@ -75,6 +75,7 @@ export interface ResourceChange {
 export class LocalizationService implements vscode.Disposable {
   private readonly changeEmitter = new vscode.EventEmitter<vscode.Uri>();
   private readonly disposables: vscode.Disposable[] = [this.changeEmitter];
+  private readonly writeLocks = new Map<string, Promise<void>>();
   private debounce: NodeJS.Timeout | undefined;
   private revisionCounter = 0;
 
@@ -213,12 +214,33 @@ export class LocalizationService implements vscode.Disposable {
   // -------------------------------------------------------------------------------------------
   // Creation
 
+  /** Serializes read-modify-write mutations per project so rapid edits never overwrite each other. */
+  private enqueue<T>(project: AvaloniaProject, action: () => Promise<T>): Promise<T> {
+    const key = project.uri.toString();
+    const previous = this.writeLocks.get(key) ?? Promise.resolve();
+    const next = previous.catch(() => undefined).then(action);
+    const tail = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.writeLocks.set(key, tail);
+    void tail.finally(() => {
+      if (this.writeLocks.get(key) === tail) {
+        this.writeLocks.delete(key);
+      }
+    });
+    return next;
+  }
+
   /** Creates the neutral resource file and its plumbing (designer + csproj items, or Localizer + App.axaml). */
   async initialize(set: LocalizationSet, format: LocalizationFormat = set.format): Promise<LocalizationSet> {
     if (set.initialized) {
       return set;
     }
     const planned = format === set.format ? set : await this.plannedSet(set.project, format, set.dirUri, set.baseName);
+    if (relativeUriPath(set.project.dirUri, planned.dirUri) === undefined) {
+      throw new Error('Localization resource directory must be inside the project folder.');
+    }
     const eol = detectEol(await readText(set.project.uri));
     await vscode.workspace.fs.createDirectory(planned.dirUri);
     const neutral = vscode.Uri.joinPath(planned.dirUri, `${planned.baseName}.${format}`);
@@ -272,15 +294,20 @@ export class LocalizationService implements vscode.Disposable {
   }
 
   async addLanguage(set: LocalizationSet, culture: string): Promise<LocalizationSet> {
-    const ready = await this.initialize(set);
-    const uri = vscode.Uri.joinPath(ready.dirUri, `${ready.baseName}.${culture}.${ready.format}`);
-    if (await exists(uri)) {
-      throw new Error(`${displayPath(uri)} already exists.`);
+    if (!isValidCultureName(culture)) {
+      throw new Error(`Invalid culture code '${culture}'.`);
     }
-    const eol = detectEol(await readText(ready.files[0]?.uri ?? ready.project.uri));
-    await this.write(uri, ready.format === 'resx' ? createResx(eol) : createStringDictionary(eol));
-    this.logger.info(`Added language ${culture}: ${displayPath(uri)}`);
-    return this.resolve(ready.project);
+    return this.enqueue(set.project, async () => {
+      const ready = await this.initialize(set);
+      const uri = vscode.Uri.joinPath(ready.dirUri, `${ready.baseName}.${culture}.${ready.format}`);
+      if (await exists(uri)) {
+        throw new Error(`${displayPath(uri)} already exists.`);
+      }
+      const eol = detectEol(await readText(ready.files[0]?.uri ?? ready.project.uri));
+      await this.write(uri, ready.format === 'resx' ? createResx(eol) : createStringDictionary(eol));
+      this.logger.info(`Added language ${culture}: ${displayPath(uri)}`);
+      return this.resolve(ready.project);
+    });
   }
 
   // -------------------------------------------------------------------------------------------
@@ -310,30 +337,32 @@ export class LocalizationService implements vscode.Disposable {
 
   /** Applies value changes, writing each file once, then regenerates the designer if needed. */
   async applyChanges(set: LocalizationSet, changes: readonly ResourceChange[]): Promise<void> {
-    const byCulture = new Map<string, ResourceChange[]>();
-    for (const change of changes) {
-      const list = byCulture.get(change.culture) ?? [];
-      list.push(change);
-      byCulture.set(change.culture, list);
-    }
-    for (const [culture, list] of byCulture) {
-      const file = set.files.find((f) => f.culture === culture);
-      if (!file) {
-        throw new Error(`No resource file for culture '${culture || set.defaultCulture}'.`);
+    return this.enqueue(set.project, async () => {
+      const byCulture = new Map<string, ResourceChange[]>();
+      for (const change of changes) {
+        const list = byCulture.get(change.culture) ?? [];
+        list.push(change);
+        byCulture.set(change.culture, list);
       }
-      let text = await readText(file.uri);
-      for (const change of list) {
-        if (change.value === undefined) {
-          text = set.format === 'resx' ? removeResxEntry(text, change.key) : removeDictionaryEntry(text, change.key);
-        } else {
-          text = set.format === 'resx' ? setResxValue(text, change.key, change.value) : setDictionaryValue(text, change.key, change.value);
+      for (const [culture, list] of byCulture) {
+        const file = set.files.find((f) => f.culture === culture);
+        if (!file) {
+          throw new Error(`No resource file for culture '${culture || set.defaultCulture}'.`);
         }
+        let text = await readText(file.uri);
+        for (const change of list) {
+          if (change.value === undefined) {
+            text = set.format === 'resx' ? removeResxEntry(text, change.key) : removeDictionaryEntry(text, change.key);
+          } else {
+            text = set.format === 'resx' ? setResxValue(text, change.key, change.value) : setDictionaryValue(text, change.key, change.value);
+          }
+        }
+        await this.write(file.uri, text);
       }
-      await this.write(file.uri, text);
-    }
-    if (set.format === 'resx' && byCulture.has('')) {
-      await this.regenerateDesigner(set);
-    }
+      if (set.format === 'resx' && byCulture.has('')) {
+        await this.regenerateDesigner(set);
+      }
+    });
   }
 
   async deleteKey(set: LocalizationSet, key: string): Promise<void> {
@@ -344,27 +373,32 @@ export class LocalizationService implements vscode.Disposable {
 
   /** Renames a key in every culture file and in every AXAML/C# reference. */
   async renameKey(set: LocalizationSet, oldKey: string, newKey: string): Promise<number> {
-    for (const file of set.files) {
-      const text = await readText(file.uri);
-      const renamed = set.format === 'resx' ? renameResxEntry(text, oldKey, newKey) : renameDictionaryEntry(text, oldKey, newKey);
-      if (renamed !== text) {
-        await this.write(file.uri, renamed);
+    return this.enqueue(set.project, async () => {
+      const usages = (await this.findUsages(set)).get(oldKey) ?? [];
+      if (usages.length > 0) {
+        const edit = new vscode.WorkspaceEdit();
+        for (const usage of usages) {
+          const document = await vscode.workspace.openTextDocument(usage.uri);
+          edit.replace(usage.uri, new vscode.Range(document.positionAt(usage.start), document.positionAt(usage.end)), newKey);
+        }
+        const applied = await vscode.workspace.applyEdit(edit);
+        if (!applied) {
+          throw new Error(`Could not update source references for '${oldKey}'.`);
+        }
+        await Promise.all([...new Set(usages.map((u) => u.uri.toString()))].map(async (uri) => (await vscode.workspace.openTextDocument(vscode.Uri.parse(uri))).save()));
       }
-    }
-    if (set.format === 'resx') {
-      await this.regenerateDesigner(set);
-    }
-    const usages = (await this.findUsages(set)).get(oldKey) ?? [];
-    if (usages.length > 0) {
-      const edit = new vscode.WorkspaceEdit();
-      for (const usage of usages) {
-        const document = await vscode.workspace.openTextDocument(usage.uri);
-        edit.replace(usage.uri, new vscode.Range(document.positionAt(usage.start), document.positionAt(usage.end)), newKey);
+      for (const file of set.files) {
+        const text = await readText(file.uri);
+        const renamed = set.format === 'resx' ? renameResxEntry(text, oldKey, newKey) : renameDictionaryEntry(text, oldKey, newKey);
+        if (renamed !== text) {
+          await this.write(file.uri, renamed);
+        }
       }
-      await vscode.workspace.applyEdit(edit);
-      await Promise.all([...new Set(usages.map((u) => u.uri.toString()))].map(async (uri) => (await vscode.workspace.openTextDocument(vscode.Uri.parse(uri))).save()));
-    }
-    return usages.length;
+      if (set.format === 'resx') {
+        await this.regenerateDesigner(set);
+      }
+      return usages.length;
+    });
   }
 
   async regenerateDesigner(set: LocalizationSet): Promise<void> {
@@ -431,12 +465,12 @@ export class LocalizationService implements vscode.Disposable {
 
   /** Writes a resource file: through the editor when it is open (keeps undo), directly otherwise. */
   private async write(uri: vscode.Uri, text: string): Promise<void> {
-    this.notify(uri);
     const open = vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === uri.toString());
     if (open) {
       await replaceFileContent(uri, text);
     } else {
       await writeText(uri, text);
     }
+    this.notify(uri);
   }
 }

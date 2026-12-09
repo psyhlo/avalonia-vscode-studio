@@ -5,7 +5,10 @@ import type { DotnetCli } from '../util/dotnet';
 import type { Logger } from '../util/logger';
 import { validateProjectName } from '../util/naming';
 import { ProcessCancelledError } from '../util/process';
+import { ensureTrusted } from '../util/workspace';
 import { parseTemplateHelp } from './templateHelp';
+
+const SAFE_FRAMEWORK = /^net\d[\w.-]*$/i;
 
 interface ProjectTemplate {
   readonly shortName: string;
@@ -39,6 +42,9 @@ export class ProjectWizard {
   ) {}
 
   async run(): Promise<void> {
+    if (!(await ensureTrusted('creating an Avalonia project'))) {
+      return;
+    }
     if (!(await this.dotnet.ensureAvailable())) {
       return;
     }
@@ -141,7 +147,10 @@ export class ProjectWizard {
 
   /** Asks for the framework and MVVM toolkit when the installed template version supports them. Returns `undefined` on cancel. */
   private async pickTemplateOptions(shortName: string): Promise<string[] | undefined> {
-    const help = await this.dotnet.templateHelp(shortName);
+    const help = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: `Avalonia: reading options for ${shortName}…`, cancellable: true },
+      (_progress, token) => this.dotnet.templateHelp(shortName, token),
+    );
     const options = parseTemplateHelp(help);
     const args: string[] = [];
 
@@ -173,6 +182,9 @@ export class ProjectWizard {
         }
       }
       if (framework) {
+        if (!SAFE_FRAMEWORK.test(framework)) {
+          throw new Error(`Invalid target framework '${framework}' in avalonia.project.defaultFramework.`);
+        }
         args.push('--framework', framework);
       }
     }

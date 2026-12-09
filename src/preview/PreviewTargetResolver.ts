@@ -8,6 +8,8 @@ import type { StartupProjectManager } from '../workspace/StartupProjectManager';
 import { desktopFramework, previewHosts, type ProjectRef } from './previewTargets';
 
 const EXCLUDE = '**/{bin,obj,node_modules,.git,.vs}/**';
+const SAFE_FRAMEWORK = /^[A-Za-z0-9._-]+$/;
+const STAT_CONCURRENCY = 16;
 
 /** Everything needed to launch the designer host for one AXAML file. */
 export interface PreviewTarget {
@@ -99,12 +101,19 @@ export class PreviewTargetResolver implements vscode.Disposable {
 
   /** OutputType as evaluated by MSBuild, or `undefined` when evaluation fails (the static value is trusted then). */
   private outputType(project: AvaloniaProject, framework: string): Promise<string | undefined> {
+    if (!vscode.workspace.isTrusted) {
+      return Promise.resolve(undefined);
+    }
     const key = `${project.uri.toString()}|${framework}`;
     let pending = this.outputTypes.get(key);
     if (!pending) {
       pending = this.evaluate(project, framework, ['OutputType']).then(
         (props) => props.OutputType || undefined,
-        () => undefined,
+        () => {
+          // Do not poison the cache with transient MSBuild failures.
+          this.outputTypes.delete(key);
+          return undefined;
+        },
       );
       this.outputTypes.set(key, pending);
     }
@@ -152,6 +161,12 @@ export class PreviewTargetResolver implements vscode.Disposable {
   }
 
   private async evaluate(project: AvaloniaProject, framework: string, names: readonly string[], token?: vscode.CancellationToken): Promise<Record<string, string>> {
+    if (!vscode.workspace.isTrusted) {
+      throw new PreviewSetupError('Workspace not trusted', 'Evaluating MSBuild projects requires a trusted workspace.');
+    }
+    if (!SAFE_FRAMEWORK.test(framework)) {
+      throw new PreviewSetupError(`Invalid target framework '${framework}'.`);
+    }
     const result = await this.dotnet.run(
       ['msbuild', project.uri.fsPath, '-nologo', `-p:TargetFramework=${framework}`, ...names.map((n) => `-getProperty:${n}`)],
       { cwd: project.dirUri.fsPath, token, timeoutMs: 120_000 },
@@ -164,8 +179,11 @@ export class PreviewTargetResolver implements vscode.Disposable {
       return { [names[0]]: result.stdout.trim() };
     }
     try {
-      const json = JSON.parse(result.stdout.slice(result.stdout.indexOf('{'))) as { Properties: Record<string, string> };
-      return json.Properties;
+      const properties = parseMsBuildJsonProperties(result.stdout);
+      if (properties) {
+        return properties;
+      }
+      throw new Error('Missing Properties object');
     } catch {
       throw new PreviewSetupError(
         'Could not read MSBuild properties.',
@@ -187,12 +205,43 @@ export class PreviewTargetResolver implements vscode.Disposable {
     const dirs = [...new Map([target.owner, target.host].map((p) => [p.dirUri.toString(), p.dirUri])).values()];
     for (const dir of dirs) {
       const sources = await vscode.workspace.findFiles(new vscode.RelativePattern(dir, '**/*.{cs,csproj,props,targets,resx}'), EXCLUDE, 5000);
-      for (const source of sources) {
-        if ((await vscode.workspace.fs.stat(source)).mtime > built) {
-          return true;
+      let cursor = 0;
+      let stale = false;
+      const worker = async () => {
+        while (!stale && cursor < sources.length) {
+          const source = sources[cursor++];
+          try {
+            if ((await vscode.workspace.fs.stat(source)).mtime > built) {
+              stale = true;
+              return;
+            }
+          } catch {
+            // File may have been deleted between findFiles() and stat().
+          }
         }
+      };
+      await Promise.all(Array.from({ length: Math.min(STAT_CONCURRENCY, sources.length) }, () => worker()));
+      if (stale) {
+        return true;
       }
     }
     return false;
   }
+}
+
+/** Extracts the `{ "Properties": { ... } }` object from MSBuild stdout even if warnings precede it. */
+function parseMsBuildJsonProperties(stdout: string): Record<string, string> | undefined {
+  let idx = stdout.indexOf('{');
+  while (idx >= 0) {
+    try {
+      const parsed = JSON.parse(stdout.slice(idx)) as { Properties?: Record<string, string> };
+      if (parsed && typeof parsed === 'object' && parsed.Properties && typeof parsed.Properties === 'object') {
+        return parsed.Properties;
+      }
+    } catch {
+      // Try the next '{' (e.g. a GUID printed in an earlier MSBuild warning).
+    }
+    idx = stdout.indexOf('{', idx + 1);
+  }
+  return undefined;
 }

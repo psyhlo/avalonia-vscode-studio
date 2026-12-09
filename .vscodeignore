@@ -1,5 +1,7 @@
 .vscode/**
 .vscode-test/**
+.github/**
+docs/**
 src/**
 test/**
 out/**
@@ -9,6 +11,9 @@ tsconfig*.json
 **/*.map
 **/*.ts
 .gitignore
+.gitattributes
+CONTRIBUTING.md
+SECURITY.md
 *.axaml
 *.axaml.cs
 *.vsix

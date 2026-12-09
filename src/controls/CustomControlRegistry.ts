@@ -63,6 +63,7 @@ export interface CustomControl {
  */
 export class CustomControlRegistry implements vscode.Disposable {
   private cache: Promise<CustomControl[]> | undefined;
+  private themesCache: Promise<Map<string, ControlTheme[]>> | undefined;
   private readonly changeEmitter = new vscode.EventEmitter<void>();
   private readonly disposables: vscode.Disposable[] = [this.changeEmitter];
 
@@ -76,7 +77,7 @@ export class CustomControlRegistry implements vscode.Disposable {
     private readonly logger: Logger,
   ) {
     this.disposables.push(
-      index.onDidChange(() => this.invalidate()),
+      index.onDidChange((uri) => this.invalidate(uri)),
       projects.onDidChangeProjects(() => this.invalidate()),
     );
   }
@@ -85,16 +86,26 @@ export class CustomControlRegistry implements vscode.Disposable {
     vscode.Disposable.from(...this.disposables).dispose();
   }
 
-  invalidate(): void {
+  invalidate(changedUri?: vscode.Uri): void {
     this.cache = undefined;
+    // Editing a `.cs` file does not change ControlTheme/Style declarations in `.axaml` files.
+    if (!changedUri || !changedUri.path.toLowerCase().endsWith('.cs')) {
+      this.themesCache = undefined;
+    }
     this.changeEmitter.fire();
   }
 
   controls(): Promise<CustomControl[]> {
-    this.cache ??= this.discover().catch((error) => {
-      this.logger.error('Custom control discovery failed', error);
-      return [];
-    });
+    if (!this.cache) {
+      const pending = this.discover().catch((error) => {
+        if (this.cache === pending) {
+          this.cache = undefined;
+        }
+        this.logger.error('Custom control discovery failed', error);
+        return [];
+      });
+      this.cache = pending;
+    }
     return this.cache;
   }
 
@@ -136,17 +147,26 @@ export class CustomControlRegistry implements vscode.Disposable {
     const projects = await this.projects.findAllProjects({ avaloniaOnly: true });
     const controls: CustomControl[] = [];
     const seen = new Set<string>();
-    const themes = await this.collectThemes(projects);
+    this.themesCache ??= this.collectThemes(projects);
+    const themes = await this.themesCache;
 
     for (const project of projects) {
       const classes = await this.index.classes(project);
+      const partsByFullName = new Map<string, IndexedClass[]>();
+      for (const c of classes) {
+        const fullKey = `${c.namespace}.${c.name}`;
+        const list = partsByFullName.get(fullKey) ?? [];
+        list.push(c);
+        partsByFullName.set(fullKey, list);
+      }
       for (const cls of classes) {
         // Classes of referenced projects are reported by their own project.
         const key = `${cls.uri.toString()}#${cls.name}`;
-        if (seen.has(key) || !cls.uri.toString().startsWith(project.dirUri.toString() + '/')) {
+        if (seen.has(key) || relativeUriPath(project.dirUri, cls.uri) === undefined) {
           continue;
         }
-        const control = await this.toControl(project, cls, classes, themes);
+        const parts = partsByFullName.get(`${cls.namespace}.${cls.name}`) ?? [cls];
+        const control = await this.toControl(project, cls, parts, themes);
         if (control) {
           seen.add(key);
           controls.push(control);
@@ -159,7 +179,7 @@ export class CustomControlRegistry implements vscode.Disposable {
   private async toControl(
     project: AvaloniaProject,
     cls: IndexedClass,
-    classes: readonly IndexedClass[],
+    parts: readonly IndexedClass[],
     themes: Map<string, ControlTheme[]>,
   ): Promise<CustomControl | undefined> {
     const avaloniaBase = await this.analyzer.schemaBase(project, cls);
@@ -171,8 +191,6 @@ export class CustomControlRegistry implements vscode.Disposable {
       return undefined;
     }
     const members = await this.index.membersWithBases(project, cls);
-    // A partial class may declare members in several files; merge parts with the same name and namespace.
-    const parts = classes.filter((c) => c.name === cls.name && c.namespace === cls.namespace);
     const allOwn = parts.flatMap((p) => p.members);
     const constructors = allOwn.filter((m) => m.kind === 'constructor' && !m.isStatic);
     const fullName = cls.namespace ? `${cls.namespace}.${cls.name}` : cls.name;
@@ -223,7 +241,12 @@ export class CustomControlRegistry implements vscode.Disposable {
       const app = files.find((f) => isAppMarkup(path.posix.basename(f.path)));
       const appText = app ? await readText(app) : '';
       for (const file of files) {
-        const text = await readText(file);
+        let text: string;
+        try {
+          text = await readText(file);
+        } catch {
+          continue;
+        }
         if (!/ControlTheme|Selector=/.test(text)) {
           continue;
         }

@@ -87,12 +87,20 @@ export class AxamlColorProvider implements vscode.DocumentColorProvider {
   }
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /** Shows the default-language text next to localization keys in AXAML and C#. */
-export class LocalizationInlayHints implements vscode.InlayHintsProvider {
+export class LocalizationInlayHints implements vscode.InlayHintsProvider, vscode.Disposable {
   private readonly changeEmitter = new vscode.EventEmitter<void>();
   readonly onDidChangeInlayHints = this.changeEmitter.event;
 
   constructor(private readonly analyzer: AxamlAnalyzer) {}
+
+  dispose(): void {
+    this.changeEmitter.dispose();
+  }
 
   refresh(): void {
     this.changeEmitter.fire();
@@ -110,11 +118,12 @@ export class LocalizationInlayHints implements vscode.InlayHintsProvider {
     const { set, table } = localization;
     const start = document.offsetAt(range.start);
     const text = document.getText(range);
-    const cls = set.target.className;
+    const cls = escapeRegExp(set.target.className);
+    const localizer = escapeRegExp(set.target.localizerClass);
     const patterns =
       document.languageId === 'csharp'
-        ? [new RegExp(`\\b${cls}\\.(\\w+)\\b(?!\\s*\\()`, 'g'), new RegExp(`\\b${set.target.localizerClass}\\.Get\\(\\s*"(\\w+)"\\s*\\)`, 'g')]
-        : [new RegExp(`\\{x:Static\\s+\\w+:${cls}\\.(\\w+)\\s*\\}`, 'g'), /\{(?:DynamicResource|StaticResource)\s+([\w.]+)\s*\}/g];
+        ? [new RegExp(`\\b${cls}\\.([\\p{L}\\p{N}_]+)\\b(?!\\s*\\()`, 'gu'), new RegExp(`\\b${localizer}\\.Get\\(\\s*"([\\p{L}\\p{N}_]+)"\\s*\\)`, 'gu')]
+        : [new RegExp(`\\{x:Static\\s+\\w+:${cls}\\.([\\p{L}\\p{N}_]+)\\s*\\}`, 'gu'), /\{(?:DynamicResource|StaticResource)\s+([\p{L}\p{N}_.]+)\s*\}/gu];
     const hints: vscode.InlayHint[] = [];
     for (const pattern of patterns) {
       for (const match of text.matchAll(pattern)) {
@@ -183,10 +192,10 @@ export class AxamlCodeActions implements vscode.CodeActionProvider {
   }
 }
 
-async function replaceDocument(document: vscode.TextDocument, newText: string): Promise<void> {
+async function replaceDocument(document: vscode.TextDocument, newText: string): Promise<boolean> {
   const edit = new vscode.WorkspaceEdit();
   edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length)), newText);
-  await vscode.workspace.applyEdit(edit);
+  return vscode.workspace.applyEdit(edit);
 }
 
 /** Command implementations behind the code actions (also usable from the palette and context menu). */
@@ -256,12 +265,20 @@ export class AxamlRefactoringCommands {
     if (!name) {
       return;
     }
+    const trimmedName = name.trim();
+    const nameError = validateTypeName(trimmedName);
+    if (nameError) {
+      void vscode.window.showErrorMessage(`Invalid UserControl name: ${nameError}`);
+      return;
+    }
     // The new control lives next to the view, in the view's namespace.
     const controlNamespace = info.root?.xClass?.includes('.') ? info.root.xClass.slice(0, info.root.xClass.lastIndexOf('.')) : info.project.rootNamespace;
-    const result = extractToUserControl(document.getText(), selection, { className: name.trim(), namespace: controlNamespace, prefix: 'local' });
-    const created = await this.items.writeUserControl(info.project, folder, name.trim(), controlNamespace, result.controlXaml);
-    await replaceDocument(document, result.sourceText);
-    await document.save();
+    const result = extractToUserControl(document.getText(), selection, { className: trimmedName, namespace: controlNamespace, prefix: 'local' });
+    const created = await this.items.writeUserControl(info.project, folder, trimmedName, controlNamespace, result.controlXaml);
+    const applied = await replaceDocument(document, result.sourceText);
+    if (applied) {
+      await document.save();
+    }
     await vscode.window.showTextDocument(created, { preview: false });
   }
 
@@ -277,6 +294,11 @@ export class AxamlRefactoringCommands {
       return;
     }
     const viewName = info.root.xClass.split('.').pop()!;
+    const viewNameError = validateTypeName(viewName);
+    if (viewNameError) {
+      void vscode.window.showWarningMessage(`Cannot generate ViewModel from x:Class '${info.root.xClass}': ${viewNameError}`);
+      return;
+    }
     const vm = await this.items.ensureViewModel(info.project, document.uri, viewName);
     const updated = wireViewModel(document.getText(), { name: vm.className, namespace: vm.namespace });
     if (updated !== document.getText()) {

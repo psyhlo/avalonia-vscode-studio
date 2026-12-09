@@ -255,9 +255,10 @@ export class AxamlNavigation implements vscode.HoverProvider, vscode.DefinitionP
     }
     if (/(^|:)Name$/.test(attribute) && info.root?.xClass) {
       const cls = await this.analyzer.index.codeBehindClass(info.project, info.root.xClass);
-      if (cls) {
+      if (cls && value.length > 0) {
         const source = await readText(cls.uri);
-        const usage = new RegExp(`\\b${value}\\b`).exec(source);
+        const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const usage = new RegExp(`\\b${escaped}\\b`).exec(source);
         return locationOf(cls.uri, usage?.index ?? cls.offset);
       }
       return undefined;
@@ -289,17 +290,31 @@ export class AxamlNavigation implements vscode.HoverProvider, vscode.DefinitionP
     return undefined;
   }
 
-  /** The class (in the project) that declares `member`, walking base classes. */
+  /** The class (in the project) that declares `member`, walking base classes and partial declarations. */
   private async ownerOf(info: DocumentInfo, cls: IndexedClass, member: string): Promise<IndexedClass | undefined> {
     const classes = await this.analyzer.index.classes(info.project!);
-    let current: IndexedClass | undefined = cls;
-    const seen = new Set<IndexedClass>();
-    while (current && !seen.has(current)) {
-      seen.add(current);
+    const queue: IndexedClass[] = classes.filter((c) => c.name === cls.name && c.namespace === cls.namespace);
+    if (queue.length === 0) {
+      queue.push(cls);
+    }
+    const seen = new Set<string>();
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      const key = `${current.uri.toString()}|${current.namespace}.${current.name}`;
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
       if (current.members.some((m) => m.name === member)) {
         return current;
       }
-      current = classes.find((c) => c.name === current!.baseTypes[0]);
+      for (const baseName of current.baseTypes) {
+        for (const base of classes) {
+          if (base.name === baseName) {
+            queue.push(base);
+          }
+        }
+      }
     }
     return undefined;
   }
@@ -334,8 +349,9 @@ export class AxamlNavigation implements vscode.HoverProvider, vscode.DefinitionP
     if (!localization) {
       return undefined;
     }
-    const cls = localization.set.target.className;
-    const patterns = [new RegExp(`\\b${cls}\\.(\\w+)\\b`, 'g'), new RegExp(`\\b${localization.set.target.localizerClass}\\.Get\\(\\s*"(\\w+)"`, 'g')];
+    const cls = localization.set.target.className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const localizer = localization.set.target.localizerClass.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const patterns = [new RegExp(`\\b${cls}\\.([\\p{L}\\p{N}_]+)\\b`, 'gu'), new RegExp(`\\b${localizer}\\.Get\\(\\s*"([\\p{L}\\p{N}_]+)"`, 'gu')];
     for (const pattern of patterns) {
       for (const match of line.matchAll(pattern)) {
         const keyStart = match.index! + match[0].lastIndexOf(match[1]);

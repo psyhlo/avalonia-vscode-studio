@@ -11,7 +11,8 @@ const CSHARP_KEYWORDS = new Set([
   'unchecked', 'unsafe', 'ushort', 'using', 'virtual', 'void', 'volatile', 'while',
 ]);
 
-const IDENTIFIER_START = /[\p{L}\p{Nl}_]/u;
+const RESERVED_WINDOWS_NAMES = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i;
+const IDENTIFIER_START = /^[\p{L}\p{Nl}_]/u;
 const IDENTIFIER = /^[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}\p{Cf}]*$/u;
 const INVALID_IDENTIFIER_CHAR = /[^\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}\p{Cf}]/gu;
 
@@ -29,7 +30,7 @@ export function sanitizeIdentifier(raw: string): string {
   if (result.length === 0) {
     return '_';
   }
-  if (!IDENTIFIER_START.test(result[0])) {
+  if (!IDENTIFIER_START.test(result)) {
     result = '_' + result;
   }
   if (CSHARP_KEYWORDS.has(result)) {
@@ -84,8 +85,14 @@ export function validateProjectName(name: string): string | undefined {
   if (/[<>:"/\\|?*\u0000-\u001f]/.test(trimmed)) {
     return 'The name contains characters that are not allowed in file names.';
   }
+  if (trimmed.startsWith('-')) {
+    return 'The name cannot start with a hyphen.';
+  }
   if (trimmed.startsWith('.') || trimmed.endsWith('.')) {
     return 'The name cannot start or end with a dot.';
+  }
+  if (RESERVED_WINDOWS_NAMES.test(trimmed)) {
+    return `'${trimmed}' is a reserved file name on Windows.`;
   }
   const namespace = sanitizeNamespace(trimmed);
   if (!isValidNamespace(namespace)) {

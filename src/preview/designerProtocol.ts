@@ -80,6 +80,8 @@ export interface IncomingMessage {
   readonly body: DecodedDocument;
 }
 
+const MAX_MESSAGE_BYTES = 128 * 1024 * 1024;
+
 /** Reassembles framed messages from a TCP byte stream. */
 export class MessageReader {
   private chunks: Buffer[] = [];
@@ -95,7 +97,7 @@ export class MessageReader {
       }
       const head = this.peek(20);
       const length = head.readInt32LE(0);
-      if (length < 0 || length > 512 * 1024 * 1024) {
+      if (length < 0 || length > MAX_MESSAGE_BYTES) {
         throw new Error(`Invalid designer message length ${length}.`);
       }
       if (this.buffered < 20 + length) {
@@ -109,17 +111,28 @@ export class MessageReader {
   }
 
   private peek(count: number): Buffer {
-    if (this.chunks[0].length < count) {
-      this.chunks = [Buffer.concat(this.chunks)];
+    if (this.chunks[0].length >= count) {
+      return this.chunks[0].subarray(0, count);
     }
-    return this.chunks[0].subarray(0, count);
+    const header = Buffer.allocUnsafe(count);
+    let written = 0;
+    for (const chunk of this.chunks) {
+      const copy = Math.min(chunk.length, count - written);
+      chunk.copy(header, written, 0, copy);
+      written += copy;
+      if (written >= count) {
+        break;
+      }
+    }
+    return header;
   }
 
   private take(count: number): Buffer {
     const all = this.chunks.length === 1 ? this.chunks[0] : Buffer.concat(this.chunks);
     const taken = all.subarray(0, count);
     const rest = all.subarray(count);
-    this.chunks = rest.length > 0 ? [rest] : [];
+    // Copy small remainders so a few trailing bytes do not pin an entire multi-megabyte frame buffer.
+    this.chunks = rest.length > 0 ? [rest.length * 2 < all.length ? Buffer.from(rest) : rest] : [];
     this.buffered = rest.length;
     return taken;
   }
@@ -181,15 +194,22 @@ export interface FrameData {
   readonly data: Uint8Array;
 }
 
+const nonNegativeFinite = (value: unknown, fallback = 0): number => {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+};
+
 export function readFrame(body: DecodedDocument): FrameData {
+  const rawData = body.Data instanceof Uint8Array ? body.Data : new Uint8Array();
   return {
-    sequenceId: Number(body.SequenceId ?? 0),
+    sequenceId: Number.isFinite(Number(body.SequenceId)) ? Number(body.SequenceId) : 0,
     format: Number(body.Format ?? PixelFormat.Rgba8888) as PixelFormat,
-    width: Number(body.Width ?? 0),
-    height: Number(body.Height ?? 0),
-    stride: Number(body.Stride ?? 0),
-    dpiX: Number(body.DpiX ?? 96),
-    data: (body.Data as Uint8Array | undefined) ?? new Uint8Array(),
+    width: Math.trunc(nonNegativeFinite(body.Width, 0)),
+    height: Math.trunc(nonNegativeFinite(body.Height, 0)),
+    stride: Math.trunc(nonNegativeFinite(body.Stride, 0)),
+    dpiX: nonNegativeFinite(body.DpiX, 96) || 96,
+    // Copy pixel payload out of the shared transport buffer so large frames do not pin transport slabs.
+    data: rawData.byteLength > 0 ? Uint8Array.from(rawData) : rawData,
   };
 }
 

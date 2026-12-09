@@ -179,9 +179,9 @@ export function scanAxaml(
     }
 
     if (token.type === 'comment' || token.type === 'cdata') {
-      // A comment between text fragments: treat the element as mixed content and skip it.
+      // Any comment or CDATA inside the element prevents safe full-body text replacement.
       const current = stack[stack.length - 1];
-      if (current && current.textStart !== undefined) {
+      if (current) {
         current.hasElementChildren = true;
       }
       continue;
@@ -205,6 +205,7 @@ export function scanAxaml(
         !contentProperty ||
         element.hasElementChildren ||
         element.textStart === undefined ||
+        text[element.tag.end - 1] !== '>' ||
         getAttribute(element.tag, contentProperty)
       ) {
         continue;

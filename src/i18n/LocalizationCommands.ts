@@ -8,6 +8,7 @@ import type { ExtractionService } from './ExtractionService';
 import { isValidKey } from './keys';
 import type { LocalizationService, LocalizationSet } from './LocalizationService';
 import type { StudioFilter } from './protocol';
+import { isExtractable } from './refactor';
 import { TranslationStudioPanel } from './TranslationStudioPanel';
 import type { LocalizationFormat } from './types';
 
@@ -123,15 +124,19 @@ export class LocalizationCommands {
       return;
     }
 
+    let supported = item.supported;
     if (!set.initialized) {
       const format = await this.pickFormat(project);
       if (!format) {
         return;
       }
       set = await this.localization.initialize(set, format);
+      supported = item.source.language === 'axaml' || isExtractable(item.source.candidate, set.format);
     }
-    if (!item.supported) {
-      void vscode.window.showWarningMessage(item.note ?? 'This string cannot be extracted with the current localization format.');
+    if (!supported) {
+      void vscode.window.showWarningMessage(
+        item.note ?? 'Attribute arguments must be constants; switch to the resx format to localize them.',
+      );
       return;
     }
 
@@ -156,7 +161,7 @@ export class LocalizationCommands {
     if (!key) {
       return;
     }
-    const result = await this.extraction.apply(set, [item], new Map([[item.id, key.trim()]]));
+    const result = await this.extraction.apply(set, [{ ...item, supported }], new Map([[item.id, key.trim()]]));
     if (result.skippedFiles.length > 0) {
       void vscode.window.showWarningMessage('The file changed while extracting; nothing was replaced. Try again.');
       return;

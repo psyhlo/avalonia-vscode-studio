@@ -1,7 +1,9 @@
 // RFC 4180 CSV for translation import/export. Pure module (no `vscode` import).
 
 function quote(field: string): string {
-  return /[",\r\n]|^\s|\s$/.test(field) ? `"${field.replace(/"/g, '""')}"` : field;
+  // Neutralize spreadsheet formula injection when opened in Excel / Calc / Sheets.
+  const safe = /^[=+\-@\t\r]/.test(field) ? `'${field}` : field;
+  return /[",\r\n]|^\s|\s$/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 export function toCsv(rows: readonly (readonly string[])[], eol = '\r\n'): string {
@@ -13,7 +15,7 @@ export function parseCsv(text: string): string[][] {
   let row: string[] = [];
   let field = '';
   let inQuotes = false;
-  const source = text.replace(/^﻿/, '');
+  const source = text.replace(/^\uFEFF/, '');
 
   for (let i = 0; i < source.length; i++) {
     const ch = source[i];

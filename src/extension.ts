@@ -8,7 +8,6 @@ import { ExtractionService } from './i18n/ExtractionService';
 import { LocalizationCommands, type CommandArgument } from './i18n/LocalizationCommands';
 import { LocalizationService } from './i18n/LocalizationService';
 import { toggleCodeBehind } from './navigation/codeBehind';
-import { registerPendingCommands } from './pendingFeatures';
 import { PreviewManager } from './preview/PreviewManager';
 import { PreviewTargetResolver } from './preview/PreviewTargetResolver';
 import { ProjectService } from './project/ProjectService';
@@ -26,7 +25,7 @@ import { stopCompilerServer } from './util/buildServers';
 import { config } from './util/config';
 import { DotnetCli } from './util/dotnet';
 import { Logger } from './util/logger';
-import { ProcessCancelledError } from './util/process';
+import { ProcessCancelledError, terminateActiveProcesses } from './util/process';
 import { AxamlAnalyzer } from './language/AxamlAnalyzer';
 import { AxamlCompletionProvider } from './language/AxamlCompletionProvider';
 import { AxamlCodeActions, AxamlColorProvider, AxamlRefactoringCommands, LocalizationInlayHints } from './language/AxamlEditorFeatures';
@@ -77,7 +76,7 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
   const extraction = new ExtractionService(localization, logger, registry);
   const resolver = new PreviewTargetResolver(projects, startup, dotnet);
   const preview = new PreviewManager(context, resolver, dotnet, localization, registry, logger);
-  context.subscriptions.push(index, registry, resolver, preview);
+  context.subscriptions.push(index, analyzer, registry, resolver, preview);
   logger.info(`Loaded Avalonia ${schema.version} schema (${Object.keys(schema.data.types).length} types).`);
 
   const services: AvaloniaServices = { context, logger, projects, dotnet, startup, localization, extraction, preview, registry };
@@ -170,9 +169,17 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
   register(Commands.controlsRefresh, () => controlsTree.refresh());
   register(Commands.controlsReveal, (uri: vscode.Uri, offset: number) => controlCommands.reveal(uri, offset));
   // Editor title buttons for C# files that declare a custom control.
+  let controlContextSeq = 0;
   const updateControlContext = async (editor: vscode.TextEditor | undefined) => {
-    const isControl = editor?.document.languageId === 'csharp' && (await registry.inFile(editor.document.uri)).length > 0;
-    await vscode.commands.executeCommand('setContext', ContextKeys.activeEditorIsControl, isControl);
+    const seq = ++controlContextSeq;
+    try {
+      const isControl = editor?.document.languageId === 'csharp' && (await registry.inFile(editor.document.uri)).length > 0;
+      if (seq === controlContextSeq) {
+        await vscode.commands.executeCommand('setContext', ContextKeys.activeEditorIsControl, isControl);
+      }
+    } catch (error) {
+      logger.trace(`Updating control context failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
   context.subscriptions.push(
     vscode.window.onDidChangeActiveTextEditor((editor) => void updateControlContext(editor)),
@@ -186,6 +193,7 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
   const axaml: vscode.DocumentSelector = [{ language: AXAML_LANGUAGE_ID, scheme: 'file' }];
   const csharp: vscode.DocumentSelector = [{ language: 'csharp', scheme: 'file' }];
   context.subscriptions.push(
+    inlayHints,
     vscode.languages.registerCompletionItemProvider(axaml, new AxamlCompletionProvider(analyzer), ...AxamlCompletionProvider.triggerCharacters),
     vscode.languages.registerHoverProvider(axaml, navigation),
     vscode.languages.registerDefinitionProvider([...axaml, ...csharp], navigation),
@@ -196,8 +204,11 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
   );
   // Avalonia also compiles `.xaml`, which VS Code opens as XML; switch the ones in the Avalonia namespace.
   const adoptXaml = (document: vscode.TextDocument) => {
-    if (document.languageId !== AXAML_LANGUAGE_ID && document.uri.scheme === 'file' && /\.xaml$/i.test(document.uri.path) && isAvaloniaMarkup(document.getText())) {
-      void vscode.languages.setTextDocumentLanguage(document, AXAML_LANGUAGE_ID);
+    if (document.languageId !== AXAML_LANGUAGE_ID && document.uri.scheme === 'file' && /\.xaml$/i.test(document.uri.path)) {
+      const head = document.getText(new vscode.Range(0, 0, Math.min(document.lineCount, 40), 0));
+      if (isAvaloniaMarkup(head)) {
+        void Promise.resolve(vscode.languages.setTextDocumentLanguage(document, AXAML_LANGUAGE_ID)).catch(() => undefined);
+      }
     }
   };
   vscode.workspace.textDocuments.forEach(adoptXaml);
@@ -241,10 +252,14 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
   register(Commands.configureFileNesting, () => configureFileNesting(context, logger, true));
   register(Commands.showOutput, () => logger.show(false));
 
-  registerPendingCommands(context);
-
   // Background initialization: never block activation on workspace scanning.
-  const updateVisibility = async () => statusBar.setVisible((await projects.findAllProjects({ avaloniaOnly: true })).length > 0);
+  const updateVisibility = async () => {
+    try {
+      await statusBar.setVisible((await projects.findAllProjects({ avaloniaOnly: true })).length > 0);
+    } catch (error) {
+      logger.error('Updating status bar visibility failed', error);
+    }
+  };
   void startup.refresh().then(updateVisibility);
   context.subscriptions.push(projects.onDidChangeProjects(() => void updateVisibility()));
   void updateControlContext(vscode.window.activeTextEditor);
@@ -255,6 +270,7 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
 
 export function deactivate(): void {
   // Everything else is disposed through context.subscriptions (the designer process is killed there).
+  terminateActiveProcesses();
   if (config.section().get<boolean>('build.stopCompilerServerOnExit', true)) {
     stopCompilerServer(config.dotnetPath());
   }

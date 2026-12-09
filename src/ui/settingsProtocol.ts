@@ -13,6 +13,10 @@ export interface SettingField {
   readonly defaultValue: unknown;
   /** The value is set at workspace level (overrides the user value). */
   readonly workspaceOverride: boolean;
+  /** True when the setting can only be changed at user/application level (e.g. restricted or application-scoped). */
+  readonly userOnly?: boolean;
+  readonly minimum?: number;
+  readonly maximum?: number;
   readonly placeholder?: string;
 }
 

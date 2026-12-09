@@ -98,10 +98,8 @@ export interface HomeState {
     readonly format: LocalizationFormat;
     readonly initialized: boolean;
     readonly keys: number;
-    readonly cultures: readonly { readonly name: string; readonly missing: number }[];
+    readonly cultures: readonly { readonly code: string; readonly name: string; readonly missing: number }[];
   };
-  /** Commands that are still pending a later phase. */
-  readonly pending: readonly string[];
   readonly trusted: boolean;
   /** Executable projects for the startup project dropdown. */
   readonly projects: readonly { readonly id: string; readonly name: string; readonly platform: string }[];

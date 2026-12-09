@@ -65,12 +65,16 @@ foreach (var type in allTypes)
 
 var types = new SortedDictionary<string, object>(StringComparer.Ordinal);
 var enums = new SortedDictionary<string, string[]>(StringComparer.Ordinal);
-var registry = AvaloniaPropertyRegistry.Instance;
 
 string TypeName(Type t)
 {
     if (Nullable.GetUnderlyingType(t) is { } inner) return TypeName(inner) + "?";
-    if (t.IsGenericType) return t.Name[..t.Name.IndexOf('`')] + "<" + string.Join(",", t.GetGenericArguments().Select(TypeName)) + ">";
+    if (t.IsGenericType)
+    {
+        var tick = t.Name.IndexOf('`');
+        var baseName = tick >= 0 ? t.Name[..tick] : t.Name;
+        return baseName + "<" + string.Join(",", t.GetGenericArguments().Select(TypeName)) + ">";
+    }
     return t.Name;
 }
 
@@ -99,7 +103,6 @@ void AddType(Type type, bool mapped)
     var attached = new SortedDictionary<string, object>(StringComparer.Ordinal);
     var events = new SortedDictionary<string, object>(StringComparer.Ordinal);
 
-    var failed = false;
     if (typeof(AvaloniaObject).IsAssignableFrom(type) || isStatic)
     try
     {
@@ -123,10 +126,8 @@ void AddType(Type type, bool mapped)
     }
     catch (Exception ex)
     {
-        failed = true;
         Console.Error.WriteLine($"warning: {type.Name}: {ex.GetBaseException().Message}");
     }
-    _ = failed;
     // Settable CLR properties and collections (RowDefinitions, Styles, Items…).
     foreach (var p in type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
     {
@@ -165,7 +166,7 @@ void AddType(Type type, bool mapped)
     };
 }
 
-foreach (var type in allTypes.OrderBy(t => t.Name))
+foreach (var type in allTypes.OrderBy(t => t.Name, StringComparer.Ordinal).ThenBy(t => t.FullName, StringComparer.Ordinal))
 {
     AddType(type, true);
 }

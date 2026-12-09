@@ -190,13 +190,9 @@ function renderToolbar(): void {
     cultures.length > 1 ? select('Preview language', 'globe', settings.culture, cultures, (culture) => updateSettings({ culture })) : null,
     select('Device / resolution', 'device-desktop', settings.device, devices, (device) => {
       if (device === 'custom') {
-        const text = prompt('Custom size (width × height)', settings.customSize ? `${settings.customSize.width}x${settings.customSize.height}` : '1280x800');
-        const match = text ? /^\s*(\d{2,5})\s*[x×*, ]\s*(\d{2,5})\s*$/i.exec(text) : null;
-        if (match) {
-          updateSettings({ device: 'custom', customSize: { width: Number(match[1]), height: Number(match[2]) } });
-        } else {
-          renderToolbar();
-        }
+        // window.prompt() is blocked in sandboxed VS Code webviews; ask the extension host to show an InputBox.
+        send({ type: 'pickCustomSize' });
+        renderToolbar();
         return;
       }
       updateSettings({ device });
@@ -296,7 +292,13 @@ function drawFrame(message: Extract<HostToPreview, { type: 'frame' }>): void {
 
 function paintFrame(message: Extract<HostToPreview, { type: 'frame' }>): void {
   const { width, height, stride, scale } = message;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || !Number.isInteger(stride) || width <= 0 || height <= 0 || stride < width * 4) {
+    return;
+  }
   const data = message.data instanceof Uint8Array ? message.data : new Uint8Array(message.data as ArrayLike<number>);
+  if (data.byteLength < height * stride) {
+    return;
+  }
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;

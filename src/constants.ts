@@ -90,10 +90,3 @@ export const StateKeys = {
 } as const;
 
 export const AVALONIA_TEMPLATES_PACKAGE = 'Avalonia.Templates';
-
-/**
- * Commands contributed in package.json whose implementation lands in a later phase.
- * Each phase removes its entries from this table as it registers the real handlers,
- * so a declared command never fails with "command not found".
- */
-export const PENDING_COMMANDS: ReadonlyMap<CommandId, string> = new Map<CommandId, string>([]);

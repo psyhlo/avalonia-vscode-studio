@@ -7,9 +7,13 @@ export interface GeometryPreview {
 }
 
 const COMMAND = /[MmLlHhVvCcSsQqTtAaZz]/;
+const MAX_GEOMETRY_LENGTH = 65_536;
 
 /** Approximate bounds of a path (end points and control points), used for the SVG viewBox. */
 export function geometryBounds(data: string): { minX: number; minY: number; maxX: number; maxY: number } | undefined {
+  if (data.length > MAX_GEOMETRY_LENGTH) {
+    return undefined;
+  }
   const tokens = data.replace(/^\s*F[01]\s*/i, '').match(/[MmLlHhVvCcSsQqTtAaZz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g);
   if (!tokens) {
     return undefined;
@@ -86,8 +90,8 @@ export function geometryBounds(data: string): { minX: number; minY: number; maxX
         include(x, y);
         break;
       case 'A': {
-        const rx = num();
-        const ry = num();
+        const rx = Math.abs(num());
+        const ry = Math.abs(num());
         i += 3; // rotation, large-arc, sweep
         const ex = ox + num();
         const ey = oy + num();
@@ -103,7 +107,9 @@ export function geometryBounds(data: string): { minX: number; minY: number; maxX
         i++;
     }
   }
-  return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : undefined;
+  return Number.isFinite(minX) && Number.isFinite(minY) && Number.isFinite(maxX) && Number.isFinite(maxY)
+    ? { minX, minY, maxX, maxY }
+    : undefined;
 }
 
 const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');

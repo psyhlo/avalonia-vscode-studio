@@ -166,7 +166,7 @@ export function tokenizeXml(text: string): XmlToken[] {
         j = close < 0 ? length : close + 1;
       } else {
         let m = k;
-        while (m < length && !/[\s>]/.test(text[m]) && !(text[m] === '/' && text[m + 1] === '>')) {
+        while (m < length && !/[\s><]/.test(text[m]) && !(text[m] === '/' && text[m + 1] === '>')) {
           m++;
         }
         attributes.push({ name: attrName, nameStart, valueStart: k, valueEnd: m, quote: '', rawValue: text.slice(k, m) });
@@ -188,12 +188,18 @@ export function getAttribute(tag: XmlStartTag, name: string): XmlAttribute | und
   return tag.attributes.find((attr) => attr.name === name);
 }
 
+/** Strips characters illegal in XML 1.0 (control chars other than TAB, LF, CR). */
+export function stripIllegalXmlChars(text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
+}
+
 export function escapeXmlText(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return stripIllegalXmlChars(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export function escapeXmlAttribute(text: string): string {
-  return escapeXmlText(text).replace(/"/g, '&quot;');
+  return escapeXmlText(text).replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
 
 /** 1-based line and column of an offset. */

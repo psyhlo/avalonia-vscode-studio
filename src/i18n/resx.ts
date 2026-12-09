@@ -1,8 +1,9 @@
 // Reading and formatting-preserving editing of .resx files, plus strongly typed class generation.
 // Pure module (no `vscode` import).
 
+import { isCSharpKeyword } from '../util/naming';
 import { decodeXmlEntities, detectIndentUnit } from '../xaml/xmlText';
-import { escapeXmlText, getAttribute, localName, tokenizeXml } from '../xaml/xmlTokenizer';
+import { escapeXmlAttribute, escapeXmlText, getAttribute, localName, tokenizeXml } from '../xaml/xmlTokenizer';
 
 export interface ResxEntry {
   readonly key: string;
@@ -110,7 +111,7 @@ function eolOf(text: string): string {
 
 function dataElement(key: string, value: string, comment: string | undefined, indent: string, eol: string): string {
   const lines = [
-    `${indent}<data name="${escapeXmlText(key).replace(/"/g, '&quot;')}" xml:space="preserve">`,
+    `${indent}<data name="${escapeXmlAttribute(key)}" xml:space="preserve">`,
     `${indent}${indent}<value>${escapeXmlText(value)}</value>`,
   ];
   if (comment) {
@@ -154,8 +155,15 @@ export function renameResxEntry(text: string, oldKey: string, newKey: string): s
     return text;
   }
   const element = text.slice(entry.start, entry.end);
-  const renamed = element.replace(/(\bname\s*=\s*)(["'])[^"']*\2/, `$1$2${escapeXmlText(newKey)}$2`);
-  return text.slice(0, entry.start) + renamed + text.slice(entry.end);
+  const tagEnd = element.indexOf('>');
+  if (tagEnd < 0) {
+    return text;
+  }
+  const escapedKey = escapeXmlAttribute(newKey);
+  const startTag = element
+    .slice(0, tagEnd + 1)
+    .replace(/(\bname\s*=\s*)(["'])[^"']*\2/, (_match, prefix: string, quote: string) => `${prefix}${quote}${escapedKey}${quote}`);
+  return text.slice(0, entry.start) + startTag + element.slice(tagEnd + 1) + text.slice(entry.end);
 }
 
 export function createResx(eol = '\n'): string {
@@ -202,7 +210,14 @@ export function generateDesigner(options: DesignerOptions): string {
   const access = options.accessModifier ?? 'public';
   const cls = options.className;
   const properties = options.entries
-    .filter((entry) => /^[\p{L}_][\p{L}\p{N}_]*$/u.test(entry.key) && entry.key !== cls && entry.key !== 'ResourceManager' && entry.key !== 'Culture')
+    .filter(
+      (entry) =>
+        /^[\p{L}_][\p{L}\p{N}_]*$/u.test(entry.key) &&
+        !isCSharpKeyword(entry.key) &&
+        entry.key !== cls &&
+        entry.key !== 'ResourceManager' &&
+        entry.key !== 'Culture',
+    )
     .map((entry) =>
       [
         '',

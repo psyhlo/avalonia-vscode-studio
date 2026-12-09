@@ -1,5 +1,9 @@
 import * as vscode from 'vscode';
 import { CONFIG_SECTION } from '../constants';
+import { isValidCultureName } from '../i18n/cultures';
+import { isValidIdentifier } from './naming';
+
+const XMLNS_PREFIX = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
 
 export type AskAlwaysNever = 'ask' | 'always' | 'never';
 export type FileNestingMode = 'user' | 'workspace' | 'off';
@@ -50,19 +54,31 @@ export const config = {
   },
 
   i18nResourceDirectory(scope?: vscode.Uri): string {
-    return this.section(scope).get<string>('i18n.resourceDirectory', 'Lang').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    const raw = this.section(scope).get<string>('i18n.resourceDirectory', 'Lang');
+    const segments = raw
+      .replace(/\\/g, '/')
+      .split('/')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0 && s !== '.');
+    if (segments.some((s) => s === '..')) {
+      return 'Lang';
+    }
+    return segments.join('/');
   },
 
   i18nResourceBaseName(scope?: vscode.Uri): string {
-    return this.section(scope).get<string>('i18n.resourceBaseName', 'Strings').trim() || 'Strings';
+    const value = this.section(scope).get<string>('i18n.resourceBaseName', 'Strings').trim();
+    return value.length > 0 && isValidIdentifier(value) ? value : 'Strings';
   },
 
   i18nDefaultCulture(scope?: vscode.Uri): string {
-    return this.section(scope).get<string>('i18n.defaultCulture', 'en').trim() || 'en';
+    const value = this.section(scope).get<string>('i18n.defaultCulture', 'en').trim();
+    return value.length > 0 && isValidCultureName(value) ? value : 'en';
   },
 
   i18nXmlnsPrefix(scope?: vscode.Uri): string {
-    return this.section(scope).get<string>('i18n.xmlnsPrefix', 'lang').trim() || 'lang';
+    const value = this.section(scope).get<string>('i18n.xmlnsPrefix', 'lang').trim();
+    return value.length > 0 && XMLNS_PREFIX.test(value) ? value : 'lang';
   },
 
   i18nKeyPattern(scope?: vscode.Uri): string {
@@ -94,10 +110,13 @@ export const config = {
   },
 
   translationEndpoint(): string {
-    return this.section().get<string>('i18n.translation.endpoint', '').trim();
+    // Only read user/application-scoped value so a workspace .vscode/settings.json cannot redirect API keys.
+    const inspected = this.section().inspect<string>('i18n.translation.endpoint');
+    return (inspected?.globalValue ?? inspected?.defaultValue ?? '').trim();
   },
 
   translationModel(): string {
-    return this.section().get<string>('i18n.translation.model', '').trim();
+    const inspected = this.section().inspect<string>('i18n.translation.model');
+    return (inspected?.globalValue ?? inspected?.defaultValue ?? '').trim();
   },
 };

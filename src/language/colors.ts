@@ -51,9 +51,9 @@ export function parseColor(text: string): Rgba | undefined {
     const n = (i: number) => parseInt(digits.slice(i, i + 2), 16);
     return { a: n(0) / 255, r: n(2), g: n(4), b: n(6) };
   }
-  const named = NAMED_HEX[value.toLowerCase()];
-  if (named) {
-    return parseColor(`#${named}`);
+  const lower = value.toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(NAMED_HEX, lower)) {
+    return parseColor(`#${NAMED_HEX[lower]}`);
   }
   return undefined;
 }
@@ -65,9 +65,12 @@ export function formatColor(color: Rgba, preferNamed = false): string {
   const alpha = Math.round(color.a * 255);
   const hex = alpha === 255 ? `#${hex2(color.r)}${hex2(color.g)}${hex2(color.b)}` : `#${hex2(alpha)}${hex2(color.r)}${hex2(color.g)}${hex2(color.b)}`;
   if (preferNamed) {
+    const r = Math.round(color.r);
+    const g = Math.round(color.g);
+    const b = Math.round(color.b);
     const name = NAMED_COLORS.find((n) => {
       const c = parseColor(n);
-      return c && c.r === color.r && c.g === color.g && c.b === color.b && Math.round(c.a * 255) === alpha;
+      return c && c.r === r && c.g === g && c.b === b && Math.round(c.a * 255) === alpha;
     });
     if (name) {
       return name;

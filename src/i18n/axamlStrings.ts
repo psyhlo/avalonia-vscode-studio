@@ -124,8 +124,16 @@ export function renameDictionaryEntry(text: string, oldKey: string, newKey: stri
   if (!entry) {
     return text;
   }
-  const element = text.slice(entry.start, entry.end).replace(/(\b[\w]+:Key\s*=\s*)(["'])[^"']*\2/, `$1$2${escapeXmlAttribute(newKey)}$2`);
-  return text.slice(0, entry.start) + element + text.slice(entry.end);
+  const element = text.slice(entry.start, entry.end);
+  const tagEnd = element.indexOf('>');
+  if (tagEnd < 0) {
+    return text;
+  }
+  const escapedKey = escapeXmlAttribute(newKey);
+  const startTag = element
+    .slice(0, tagEnd + 1)
+    .replace(/(\b[\w]+:Key\s*=\s*)(["'])[^"']*\2/, (_match, prefix: string, quote: string) => `${prefix}${quote}${escapedKey}${quote}`);
+  return text.slice(0, entry.start) + startTag + element.slice(tagEnd + 1) + text.slice(entry.end);
 }
 
 export function createStringDictionary(eol = '\n'): string {

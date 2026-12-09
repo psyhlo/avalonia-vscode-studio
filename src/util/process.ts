@@ -1,6 +1,12 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import type { CancellationToken } from 'vscode';
 import { buildEnvironment } from './buildServers';
+
+/** Cap in-memory stdout/stderr capture per process to prevent OOM on runaway output. */
+const MAX_CAPTURE_CHARS = 4 * 1024 * 1024;
+const KILL_GRACE_MS = 2_000;
+
+const activeChildren = new Set<ChildProcess>();
 
 export interface ProcessResult {
   readonly exitCode: number;
@@ -34,10 +40,90 @@ export class ProcessCancelledError extends Error {
   }
 }
 
+export class ProcessTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`The process timed out after ${Math.round(timeoutMs / 1000)}s.`);
+    this.name = 'ProcessTimeoutError';
+  }
+}
+
+function terminateChildTree(child: ChildProcess): void {
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return;
+  }
+  const pid = child.pid;
+  if (process.platform === 'win32' && pid) {
+    try {
+      const killer = spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      killer.on('error', () => {
+        try {
+          child.kill();
+        } catch {
+          // Process already exited.
+        }
+      });
+    } catch {
+      try {
+        child.kill();
+      } catch {
+        // Process already exited.
+      }
+    }
+    return;
+  }
+  if (pid && process.platform !== 'win32') {
+    try {
+      process.kill(-pid, 'SIGTERM');
+    } catch {
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        // Process already exited.
+      }
+    }
+    const force = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) {
+        try {
+          process.kill(-pid, 'SIGKILL');
+        } catch {
+          try {
+            child.kill('SIGKILL');
+          } catch {
+            // Process already exited.
+          }
+        }
+      }
+    }, KILL_GRACE_MS);
+    force.unref();
+    return;
+  }
+  try {
+    child.kill();
+  } catch {
+    // Process already exited.
+  }
+}
+
+/** Terminates any processes still running when the extension deactivates. */
+export function terminateActiveProcesses(): void {
+  for (const child of activeChildren) {
+    terminateChildTree(child);
+  }
+  activeChildren.clear();
+}
+
+function appendCapped(current: string, chunk: string): string {
+  if (current.length >= MAX_CAPTURE_CHARS) {
+    return current;
+  }
+  const remaining = MAX_CAPTURE_CHARS - current.length;
+  return chunk.length <= remaining ? current + chunk : current + chunk.slice(0, remaining) + '\n[output truncated]';
+}
+
 /**
  * Runs a process without a shell (arguments are passed verbatim, so no quoting/injection issues)
- * and resolves with its exit code and captured output. Rejects only when the process cannot start
- * or is cancelled; a non-zero exit code is reported through `exitCode`.
+ * and resolves with its exit code and captured output. Rejects only when the process cannot start,
+ * times out, or is cancelled; a non-zero exit code is reported through `exitCode`.
  */
 export function runProcess(command: string, args: readonly string[], options: RunOptions = {}): Promise<ProcessResult> {
   return new Promise((resolve, reject) => {
@@ -58,29 +144,33 @@ export function runProcess(command: string, args: readonly string[], options: Ru
       },
       shell: false,
       windowsHide: true,
+      detached: process.platform !== 'win32',
     });
+    activeChildren.add(child);
 
     let stdout = '';
     let stderr = '';
     let cancelled = false;
+    let timedOut = false;
     let settled = false;
 
-    const kill = () => {
-      if (!child.killed) {
-        child.kill();
-      }
-    };
     const cancellation = options.token?.onCancellationRequested(() => {
       cancelled = true;
-      kill();
+      terminateChildTree(child);
     });
-    const timer = options.timeoutMs ? setTimeout(kill, options.timeoutMs) : undefined;
+    const timer = options.timeoutMs
+      ? setTimeout(() => {
+          timedOut = true;
+          terminateChildTree(child);
+        }, options.timeoutMs)
+      : undefined;
 
     const finish = (action: () => void) => {
       if (settled) {
         return;
       }
       settled = true;
+      activeChildren.delete(child);
       cancellation?.dispose();
       if (timer) {
         clearTimeout(timer);
@@ -91,11 +181,11 @@ export function runProcess(command: string, args: readonly string[], options: Ru
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
-      stdout += chunk;
+      stdout = appendCapped(stdout, chunk);
       options.onOutput?.(chunk);
     });
     child.stderr.on('data', (chunk: string) => {
-      stderr += chunk;
+      stderr = appendCapped(stderr, chunk);
       options.onOutput?.(chunk);
     });
 
@@ -112,6 +202,8 @@ export function runProcess(command: string, args: readonly string[], options: Ru
       finish(() => {
         if (cancelled) {
           reject(new ProcessCancelledError());
+        } else if (timedOut && options.timeoutMs) {
+          reject(new ProcessTimeoutError(options.timeoutMs));
         } else {
           resolve({ exitCode: code ?? -1, stdout, stderr });
         }

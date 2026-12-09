@@ -1,5 +1,7 @@
 // Semantic resource key generation. Pure module (no `vscode` import).
 
+import { isCSharpKeyword } from '../util/naming';
+
 export interface KeyContext {
   /** View or class name, e.g. `MainWindow`, `LoginViewModel`. */
   readonly view?: string;
@@ -60,11 +62,14 @@ export function sanitizeKey(key: string): string {
   if (!/^[\p{L}_]/u.test(result)) {
     result = `_${result}`;
   }
+  if (isCSharpKeyword(result)) {
+    result = `_${result}`;
+  }
   return result;
 }
 
 export function isValidKey(key: string): boolean {
-  return /^[\p{L}_][\p{L}\p{N}_]*$/u.test(key);
+  return /^[\p{L}_][\p{L}\p{N}_]*$/u.test(key) && !isCSharpKeyword(key);
 }
 
 /**

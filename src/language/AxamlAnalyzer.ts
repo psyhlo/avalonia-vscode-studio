@@ -26,8 +26,9 @@ export interface DocumentInfo {
 }
 
 /** Shared AXAML resolution used by completion, hover, definitions and code actions. */
-export class AxamlAnalyzer {
+export class AxamlAnalyzer implements vscode.Disposable {
   private tables = new Map<string, { revision: number; value: Promise<{ set: LocalizationSet; table: TranslationTable } | undefined> }>();
+  private readonly subscription: vscode.Disposable;
 
   constructor(
     readonly schema: AvaloniaSchema,
@@ -35,7 +36,12 @@ export class AxamlAnalyzer {
     private readonly projects: ProjectService,
     private readonly localization: LocalizationService,
   ) {
-    localization.onDidChangeResources(() => this.tables.clear());
+    this.subscription = localization.onDidChangeResources(() => this.tables.clear());
+  }
+
+  dispose(): void {
+    this.subscription.dispose();
+    this.tables.clear();
   }
 
   async documentInfo(document: vscode.TextDocument): Promise<DocumentInfo> {
@@ -72,7 +78,7 @@ export class AxamlAnalyzer {
     }
     const cls = await this.index.findClass(info.project, ns, name);
     if (!cls) {
-      return this.schema.type(name) ? { schemaName: name, name } : undefined;
+      return prefix === undefined && this.schema.type(name) ? { schemaName: name, name } : undefined;
     }
     return { projectClass: cls, schemaName: await this.schemaBase(info.project, cls), name };
   }
@@ -161,7 +167,7 @@ export class AxamlAnalyzer {
       if (i === segments.length - 1) {
         return { owner, member };
       }
-      const typeName: string | undefined = member?.type?.replace(/\?$/, '').replace(/^.*\./, '').replace(/<.*$/, '');
+      const typeName: string | undefined = member?.type?.replace(/\?$/, '').replace(/<.*$/, '').replace(/^.*\./, '');
       owner = typeName ? await this.index.findClass(project, undefined, typeName) : undefined;
     }
     return { owner: owner!, member };
@@ -178,7 +184,12 @@ export class AxamlAnalyzer {
     const value = (async () => {
       const set = await this.localization.resolve(project);
       return set.initialized ? { set, table: await this.localization.load(set) } : undefined;
-    })();
+    })().catch((error) => {
+      if (this.tables.get(key)?.value === value) {
+        this.tables.delete(key);
+      }
+      throw error;
+    });
     this.tables.set(key, { revision: this.localization.revision, value });
     return value;
   }

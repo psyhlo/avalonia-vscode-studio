@@ -29,7 +29,9 @@ export function stopCompilerServer(dotnetPath: string): boolean {
   }
   compiled = false;
   try {
-    spawn(dotnetPath, ['build-server', 'shutdown', '--vbcscompiler'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    const child = spawn(dotnetPath, ['build-server', 'shutdown', '--vbcscompiler'], { detached: true, stdio: 'ignore', windowsHide: true });
+    child.on('error', () => undefined);
+    child.unref();
     return true;
   } catch {
     return false;
