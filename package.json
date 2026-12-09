@@ -1043,7 +1043,7 @@
     "package": "npm run check-types && node esbuild.mjs --production",
     "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.webview.json",
     "lint": "eslint src test",
-    "test": "node esbuild.mjs --tests && node --test \"out/test/**/*.test.js\"",
+    "test": "node esbuild.mjs --tests && node --test out/test",
     "test:integration": "npm run compile && node esbuild.mjs --integration && node test/integration/runTest.mjs",
     "vsix": "vsce package"
   },
@@ -1056,7 +1056,7 @@
     "@types/vscode": "~1.90.0",
     "@vscode/codicons": "^0.0.36",
     "@vscode/test-electron": "^2.5.2",
-    "@vscode/vsce": "^3.2.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "typescript": "^5.6.0",
