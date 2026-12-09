@@ -9,7 +9,9 @@ This document records every finding from the comprehensive codebase audit of **A
 - **Files changed**: 75 source/config/test files updated, 1 obsolete file deleted (`src/pendingFeatures.ts`), 1 comprehensive test suite added (`test/security-and-hardening.test.ts`).
 - **Verification**:
   - `npm run check-types` (`tsconfig.json` + `tsconfig.webview.json`): **0 errors**
+  - `npm run lint` (`eslint.config.mjs` with type-aware `@typescript-eslint/no-floating-promises`): **0 errors, 0 warnings**
   - `npm test`: **163/163 unit tests passing** across 45 suites (including 28 new security & hardening tests)
+  - `AVALONIA_IT_BUILD=1 npm run test:integration`: **17/17 VS Code integration tests passing** (including real `dotnet build` + live previewer rendering, wireframe fallback, isolated control preview, and error recovery)
   - `npm run package`: **clean production bundle**
   - `npm audit --omit=dev`: **0 vulnerabilities** in production dependencies
 

@@ -96,6 +96,7 @@ npm ci
 npm run compile            # type-check + bundle extension & webviews to dist/
 npm run watch              # incremental bundle watcher (used by F5 debugging)
 npm run check-types        # strict TypeScript checks (Node + webview tsconfigs)
+npm run lint               # type-aware ESLint across src/ and test/
 npm test                   # fast unit tests (node:test) for all pure modules
 npm run test:integration   # VS Code integration smoke tests (set AVALONIA_IT_BUILD=1 for build + previewer)
 npm run package            # production minified bundle

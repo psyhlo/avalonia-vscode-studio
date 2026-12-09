@@ -184,7 +184,7 @@ export class LocalizationService implements vscode.Disposable {
   }
 
   private async cultureFiles(dirUri: vscode.Uri, baseName: string, format: LocalizationFormat): Promise<CultureFile[]> {
-    let entries: [string, vscode.FileType][] = [];
+    let entries: [string, vscode.FileType][];
     try {
       entries = await vscode.workspace.fs.readDirectory(dirUri);
     } catch {

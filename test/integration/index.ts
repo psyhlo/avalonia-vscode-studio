@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as vscode from 'vscode';
 import type { AvaloniaServices } from '../../src/extension';
 
-type AnyFunction = (...args: any[]) => any;
+type AnyFunction = (...args: never[]) => unknown;
 
 /** Temporarily replaces a `vscode.window` function so interactive commands can run unattended. */
 function stub<K extends keyof typeof vscode.window>(name: K, impl: AnyFunction): () => void {

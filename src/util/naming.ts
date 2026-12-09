@@ -82,6 +82,7 @@ export function validateProjectName(name: string): string | undefined {
   if (trimmed.length === 0) {
     return 'Enter a project name.';
   }
+  // eslint-disable-next-line no-control-regex
   if (/[<>:"/\\|?*\u0000-\u001f]/.test(trimmed)) {
     return 'The name contains characters that are not allowed in file names.';
   }

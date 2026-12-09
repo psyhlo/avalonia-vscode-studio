@@ -44,7 +44,7 @@ export function parseStringDictionary(text: string): StringDictionary {
     if (depth === 1 && localName(token.name) === 'String') {
       const keyAttr = token.attributes.find((attr) => localName(attr.name) === 'Key' && attr.name.includes(':'));
       if (keyAttr) {
-        let valueStart = token.end;
+        const valueStart = token.end;
         let valueEnd = token.end;
         let end = token.end;
         if (!token.selfClosing) {

@@ -33,6 +33,9 @@ jobs:
       - name: Type-check extension and webviews
         run: npm run check-types
 
+      - name: Lint TypeScript sources
+        run: npm run lint
+
       - name: Run unit tests
         run: npm test
 

@@ -172,6 +172,7 @@ export class AutoTranslator {
           return undefined;
         }
         if (error instanceof Error) {
+          // eslint-disable-next-line preserve-caught-error -- omit raw cause so unredacted secrets cannot leak
           throw new Error(redactSecret(error.message, apiKey));
         }
         throw error;

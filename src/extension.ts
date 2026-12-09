@@ -81,11 +81,11 @@ export function activate(context: vscode.ExtensionContext): AvaloniaServices {
 
   const services: AvaloniaServices = { context, logger, projects, dotnet, startup, localization, extraction, preview, registry };
 
-  const register = (command: CommandId, handler: (...args: any[]) => unknown) => {
+  const register = (command: CommandId, handler: (...args: never[]) => unknown) => {
     context.subscriptions.push(
       vscode.commands.registerCommand(command, async (...args: unknown[]) => {
         try {
-          return await handler(...args);
+          return await handler(...(args as never[]));
         } catch (error) {
           if (error instanceof ProcessCancelledError) {
             return undefined;

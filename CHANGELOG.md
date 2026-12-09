@@ -5,7 +5,7 @@ All notable changes to **Avalonia Studio for VS Code** are documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-09
 
 ### Security
 
@@ -48,9 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Converted `ProjectIndex` to per-file incremental caching (`classesByFile`/`resourcesByFile` with dirty/deleted tracking), ignoring `bin`/`obj`/`node_modules`/`.git`/`.vs` and avoiding $O(N^2)$ base-member lookups.
   - Split theme caching in `CustomControlRegistry` so `.cs` edits no longer re-scan all AXAML files, and replaced $O(N^2)$ partial-class scans with a `Map`.
   - Cached `Directory.Build.props`/`Directory.Packages.props` in `ProjectService` and parallelized file stat/copy loops with bounded concurrency.
-- **Documentation & Repository Setup**:
+- **Documentation, Linting & Repository Setup**:
   - Added `LICENSE` (MIT), `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`, detailed `docs/AUDIT_FIXES.md`, GitHub CI workflow, and issue/PR templates.
-  - Added 28 security and hardening unit tests in `test/security-and-hardening.test.ts` (163 unit tests total).
+  - Configured type-aware ESLint (`eslint.config.mjs`, `npm run lint`) with `@typescript-eslint/no-floating-promises` and security rules, integrated into CI.
+  - Added 28 security and hardening unit tests in `test/security-and-hardening.test.ts` (163 unit tests + 17 VS Code integration tests passing).
 
 ## [0.1.2] - 2025-10-15
 

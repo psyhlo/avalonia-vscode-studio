@@ -46,7 +46,7 @@ describe('resx', () => {
     let text = createResx('\r\n');
     text = setResxValue(text, 'Greeting', 'Hello & <welcome>');
     text = setResxValue(text, 'Farewell', 'Bye');
-    assert.match(text, /  <data name="Greeting" xml:space="preserve">\r\n    <value>Hello &amp; &lt;welcome&gt;<\/value>\r\n  <\/data>\r\n  <data name="Farewell"/);
+    assert.match(text, / {2}<data name="Greeting" xml:space="preserve">\r\n {4}<value>Hello &amp; &lt;welcome&gt;<\/value>\r\n {2}<\/data>\r\n {2}<data name="Farewell"/);
     assert.ok(!/(?<!\r)\n/.test(text), 'keeps CRLF');
 
     text = setResxValue(text, 'Greeting', 'Hi');

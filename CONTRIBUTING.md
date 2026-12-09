@@ -29,6 +29,7 @@ To debug the extension inside VS Code:
 | Command | Purpose |
 | --- | --- |
 | `npm run check-types` | Type-check both the Node extension host (`tsconfig.json`) and webview bundles (`tsconfig.webview.json`) |
+| `npm run lint` | Run type-aware ESLint across `src/` and `test/` |
 | `npm run compile` | Type-check and build development bundles to `dist/` |
 | `npm run watch` | Incremental `esbuild` watcher for extension and webview bundles |
 | `npm run package` | Production minified build to `dist/` |
@@ -66,5 +67,5 @@ Then run `npm test` to verify all schema-dependent unit tests pass.
 - Keep new logic pure (free of `vscode` imports) wherever practical and add unit tests under `test/`.
 - Respect VS Code Workspace Trust boundaries: never execute external binaries, MSBuild, or workspace code in untrusted workspaces.
 - Validate all untrusted inputs (webview messages, XML/XAML, BSON, file paths, settings) and avoid raw HTML injection sinks (`innerHTML`, `outerHTML`, `srcdoc`).
-- Run `npm run check-types`, `npm test`, and `npm run package` before opening a pull request.
+- Run `npm run check-types`, `npm run lint`, `npm test`, and `npm run package` before opening a pull request.
 - Keep pull requests focused, explain the motivation clearly, and link any related issue.
