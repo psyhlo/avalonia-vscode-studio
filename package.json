@@ -1054,7 +1054,7 @@
     "fast-xml-parser": "^5.11.2"
   },
   "overrides": {
-    "minimatch": "^11.0.12"
+    "minimatch": "^11.0.31"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
